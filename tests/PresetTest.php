@@ -42,6 +42,34 @@ final class PresetTest extends TestCase
         return $project;
     }
 
+    #[TestDox('Classes config/ names count as used, and production packages tools load are not reported unused')]
+    public function testCountsWhatConfigurationAndToolsUse(): void
+    {
+        $project = $this->project();
+
+        $project->composer(['require' => ['acme/plugin' => '^1', 'acme/library' => '^1']]);
+
+        $project->write('config/services.yaml', "services:\n  Acme\\Logger: ~\n");
+
+        $project->write(
+            'vendor/composer/installed.json',
+            '{"packages": [{"name": "acme/plugin", "type": "composer-plugin"},'
+            . ' {"name": "acme/library", "type": "library"}]}',
+        );
+
+        $configuration = Preset::for($project->root);
+
+        Assert::assertSame(['Acme\\Logger'], $configuration->getForceUsedSymbols());
+
+        $ignores = $configuration->getIgnoreList();
+
+        Assert::assertTrue($ignores->shouldIgnoreError('unused-dependency', null, 'acme/plugin'));
+
+        Assert::assertFalse($ignores->shouldIgnoreError('unused-dependency', null, 'acme/library'));
+
+        Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', null, 'acme/plugin'));
+    }
+
     #[TestDox('An ignore on dependencies and paths holds for those dependencies inside those paths only')]
     public function testIgnoresOnDependenciesAndPaths(): void
     {
@@ -189,5 +217,7 @@ final class PresetTest extends TestCase
         Assert::assertTrue($configuration->shouldAnalyseExtensions());
 
         Assert::assertFalse($configuration->getIgnoreList()->shouldIgnoreError('shadow-dependency', null, 'acme/a'));
+
+        Assert::assertSame([], $configuration->getForceUsedSymbols());
     }
 }

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-03
+
+### Added
+
+- Every class name in a YAML, XML or NEON file under `config/` counts as used, so a package the
+  service configuration wires by class name needs no ignore.
+- A production package of type `composer-plugin`, `phpcodesniffer-standard` or `phpstan-extension`
+  is not reported unused, since its tool loads it and code never names it.
+
 ## [1.1.0] - 2026-11-03
 
 ### Changed
@@ -26,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without a reason or a scope, a path outside the project, missing, or alone covering a scanned
   directory, an error type the analyser cannot ignore on that scope, and unknown fields.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/1.1.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/bluenostrum/plugin-dependency-analyser/releases/tag/1.0.0

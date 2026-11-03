@@ -43,9 +43,19 @@ nothing. It scans the `autoload` and `autoload-dev` paths, and also `bin/`, `pub
 production code and `tests/` as dev code, whichever exist, so entry points such as `bin/app.php`
 and `public/index.php` need no setting.
 
+Two kinds of use the analyser cannot see in code need no setting either:
+
+- **Classes `config/` names.** Every class name in a YAML, XML or NEON file under `config/` counts
+  as used, so a package the service configuration wires by class name, such as `Monolog\Logger` or
+  `Predis\Client`, is neither unused nor only used in dev. A name that is no class is skipped.
+- **Packages a tool loads.** A package `require` lists (not `require-dev`) whose type is
+  `composer-plugin`, `phpcodesniffer-standard` or `phpstan-extension` is not reported unused: its
+  tool loads it, and code never names it. The types come from `vendor/composer/installed.json`. If
+  the code does name such a package, the analyser reports the preset's ignore as unmatched.
+
 ## Ignores
 
-What the analyser cannot see, such as a package wired by class name in YAML, goes under
+What the analyser still cannot see, such as a package a DSN selects at runtime, goes under
 `extra.bluenostrum.dependency-analyser.ignore` in `composer.json`, one entry per reason:
 
 ```json

@@ -58,14 +58,17 @@ final class AnalyserTest extends TestCase
         return $process;
     }
 
-    /** @param array<string, mixed> $settings */
-    private function project(array $settings): TemporaryProject
+    /**
+     * @param array<string, mixed>  $settings
+     * @param array<string, string> $require  required besides the analyser
+     */
+    private function project(array $settings, array $require = []): TemporaryProject
     {
         $project = new TemporaryProject();
 
         $project->composer([
             'name' => 'acme/app',
-            'require' => ['shipmonk/composer-dependency-analyser' => '*'],
+            'require' => ['shipmonk/composer-dependency-analyser' => '*', ...$require],
             'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
             'config' => ['vendor-dir' => __DIR__ . '/../vendor'],
             'extra' => ['bluenostrum' => ['dependency-analyser' => $settings]],
@@ -113,12 +116,44 @@ final class AnalyserTest extends TestCase
         );
     }
 
+    #[TestDox('A required package nothing uses fails the run')]
+    public function testFailsAnUnusedPackage(): void
+    {
+        $project = $this->project(
+            ['ignore' => [['errors' => ['unknown-class'], 'paths' => ['tests/Fixture'], 'reason' => 'A fixture.']]],
+            ['symfony/process' => '*'],
+        );
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString('symfony/process', $process->getOutput());
+    }
+
     #[TestDox('A project whose ignores all match passes')]
     public function testPassesAProjectWhoseIgnoresMatch(): void
     {
         $project = $this->project([
             'ignore' => [['errors' => ['unknown-class'], 'paths' => ['tests/Fixture'], 'reason' => 'A fixture.']],
         ]);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString('No composer issues found', $process->getOutput());
+    }
+
+    #[TestDox('A package only config/ names, and one a tool loads, pass as used without an ignore')]
+    public function testPassesPackagesConfigurationAndToolsUse(): void
+    {
+        $project = $this->project(
+            ['ignore' => [['errors' => ['unknown-class'], 'paths' => ['tests/Fixture'], 'reason' => 'A fixture.']]],
+            ['phpstan/phpstan-strict-rules' => '*', 'symfony/process' => '*'],
+        );
+
+        $project->write('config/services.yaml', "services:\n  Symfony\\Component\\Process\\Process: ~\n");
 
         $process = $this->analyse($project);
 
