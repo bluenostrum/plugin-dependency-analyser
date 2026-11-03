@@ -8,7 +8,7 @@ use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
 use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 
 /**
- * One entry of extra.bluenostrum-dependency-analyser.ignore, validated by Settings: error types
+ * One entry of extra.bluenostrum.dependency-analyser.ignore, validated by Settings: error types
  * scoped to packages or extensions, to paths, or to both.
  *
  * @internal Not part of the package's API; Preset::for() is.

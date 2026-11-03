@@ -23,7 +23,7 @@ use function implode;
 #[CoversClass(InvalidSettings::class)]
 final class SettingsTest extends TestCase
 {
-    private const string AT = 'extra.bluenostrum-dependency-analyser';
+    private const string AT = 'extra.bluenostrum.dependency-analyser';
 
     private const string TYPES = 'unknown-class, unknown-function, shadow-dependency, unused-dependency, '
         . 'dev-dependency-in-prod, prod-dependency-only-in-dev';

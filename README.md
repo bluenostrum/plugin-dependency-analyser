@@ -46,23 +46,25 @@ and `public/index.php` need no setting.
 ## Ignores
 
 What the analyser cannot see, such as a package wired by class name in YAML, goes under
-`extra.bluenostrum-dependency-analyser.ignore` in `composer.json`, one entry per reason:
+`extra.bluenostrum.dependency-analyser.ignore` in `composer.json`, one entry per reason:
 
 ```json
 "extra": {
-    "bluenostrum-dependency-analyser": {
-        "ignore": [
-            {
-                "errors": ["unused-dependency"],
-                "packages": ["monolog/monolog", "predis/predis"],
-                "reason": "Wired by class name in the YAML service configuration under config/."
-            },
-            {
-                "errors": ["unknown-class"],
-                "paths": ["tests/Fixture"],
-                "reason": "The fixtures name classes that do not exist, on purpose."
-            }
-        ]
+    "bluenostrum": {
+        "dependency-analyser": {
+            "ignore": [
+                {
+                    "errors": ["unused-dependency"],
+                    "packages": ["monolog/monolog", "predis/predis"],
+                    "reason": "Wired by class name in the YAML service configuration under config/."
+                },
+                {
+                    "errors": ["unknown-class"],
+                    "paths": ["tests/Fixture"],
+                    "reason": "The fixtures name classes that do not exist, on purpose."
+                }
+            ]
+        }
     }
 }
 ```

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-03
+
+### Changed
+
+- The settings move from `extra.bluenostrum-dependency-analyser` to
+  `extra.bluenostrum.dependency-analyser`, beside the other bluenostrum packages' settings.
+
 ## [1.0.0] - 2026-11-03
 
 ### Added
@@ -19,5 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without a reason or a scope, a path outside the project, missing, or alone covering a scanned
   directory, an error type the analyser cannot ignore on that scope, and unknown fields.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/1.0.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/1.1.0...HEAD
+[1.1.0]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/bluenostrum/plugin-dependency-analyser/releases/tag/1.0.0

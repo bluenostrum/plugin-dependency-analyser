@@ -44,12 +44,16 @@ final class ProjectTest extends TestCase
 
         Assert::assertNull(Project::at($project->root)->settings());
 
+        $project->composer(['extra' => ['bluenostrum' => 'dependency-analyser']]);
+
+        Assert::assertNull(Project::at($project->root)->settings());
+
         $project->composer([]);
 
         Assert::assertNull(Project::at($project->root)->settings());
     }
 
-    #[TestDox('The settings are what extra.bluenostrum-dependency-analyser holds')]
+    #[TestDox('The settings are what extra.bluenostrum.dependency-analyser holds')]
     public function testReadsTheSettings(): void
     {
         $project = new TemporaryProject();

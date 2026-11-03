@@ -19,7 +19,7 @@ use function str_starts_with;
 use function trim;
 
 /**
- * The ignores of extra.bluenostrum-dependency-analyser, refused with every problem at once when
+ * The ignores of extra.bluenostrum.dependency-analyser, refused with every problem at once when
  * one would weaken the analysis: an ignore names its error types, a reason, and packages,
  * extensions or paths to scope them to; a path lies inside the project, exists, and on its own
  * covers none of the scanned roots whole.
@@ -28,9 +28,9 @@ use function trim;
  */
 final class Settings
 {
-    public const string KEY = 'bluenostrum-dependency-analyser';
+    public const string KEY = 'dependency-analyser';
 
-    private const string AT = 'extra.' . self::KEY;
+    private const string AT = 'extra.bluenostrum.' . self::KEY;
 
     private const array ERROR_TYPES = [
         ErrorType::UNKNOWN_CLASS,

@@ -68,7 +68,7 @@ final class AnalyserTest extends TestCase
             'require' => ['shipmonk/composer-dependency-analyser' => '*'],
             'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
             'config' => ['vendor-dir' => __DIR__ . '/../vendor'],
-            'extra' => ['bluenostrum-dependency-analyser' => $settings],
+            'extra' => ['bluenostrum' => ['dependency-analyser' => $settings]],
         ]);
 
         $project->write('src/Clock.php', self::CODE);
@@ -138,9 +138,9 @@ final class AnalyserTest extends TestCase
 
         Assert::assertStringContainsString(
             $project->root . "/composer.json weakens the dependency analysis:\n"
-            . '- extra.bluenostrum-dependency-analyser.ignore[0].paths holds "tests", which covers all of tests/: '
+            . '- extra.bluenostrum.dependency-analyser.ignore[0].paths holds "tests", which covers all of tests/: '
             . "name the paths inside it that need the ignore, or the packages or extensions it is about.\n"
-            . '- extra.bluenostrum-dependency-analyser.ignore[0].reason must say why the analyser cannot see what '
+            . '- extra.bluenostrum.dependency-analyser.ignore[0].reason must say why the analyser cannot see what '
             . 'it reports: no ignore goes without one.',
             $process->getErrorOutput(),
         );

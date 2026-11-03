@@ -115,10 +115,10 @@ final readonly class Project
         return $scanned;
     }
 
-    /** What extra.bluenostrum-dependency-analyser holds, or null when composer.json sets none. */
+    /** What extra.bluenostrum.dependency-analyser holds, or null when composer.json sets none. */
     public function settings(): mixed
     {
-        return $this->value($this->composer['extra'] ?? null, Settings::KEY);
+        return $this->value($this->value($this->composer['extra'] ?? null, 'bluenostrum'), Settings::KEY);
     }
 
     /** What the key holds in the value when that is an array, else null. */

@@ -70,10 +70,10 @@ final readonly class TemporaryProject
         $this->write('composer.json', json_encode($composer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
     }
 
-    /** Writes composer.json with the settings under extra.bluenostrum-dependency-analyser. */
+    /** Writes composer.json with the settings under extra.bluenostrum.dependency-analyser. */
     public function settings(mixed $settings): void
     {
-        $this->composer(['extra' => ['bluenostrum-dependency-analyser' => $settings]]);
+        $this->composer(['extra' => ['bluenostrum' => ['dependency-analyser' => $settings]]]);
     }
 
     public function write(string $file, string $content = '<?php'): void
