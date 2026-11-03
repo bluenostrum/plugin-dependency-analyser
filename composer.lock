@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e2bc867d0db6bdab09a93d61e4d21e09",
+    "content-hash": "ca5712af26f62f3524ce15f01a2e4bfe",
     "packages": [
         {
             "name": "shipmonk/composer-dependency-analyser",
@@ -893,21 +893,22 @@
         },
         {
             "name": "bluenostrum/plugin-captainhook",
-            "version": "1.4.0",
+            "version": "1.5.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:bluenostrum/plugin-captainhook.git",
-                "reference": "d6b26e99f0ba1828537dbdd95f0bb6b144025555"
+                "reference": "90bdfd53279ffcb10bd10e7d01c649c6178cbe53"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/bluenostrum/plugin-captainhook/zipball/d6b26e99f0ba1828537dbdd95f0bb6b144025555",
-                "reference": "d6b26e99f0ba1828537dbdd95f0bb6b144025555",
+                "url": "https://api.github.com/repos/bluenostrum/plugin-captainhook/zipball/90bdfd53279ffcb10bd10e7d01c649c6178cbe53",
+                "reference": "90bdfd53279ffcb10bd10e7d01c649c6178cbe53",
                 "shasum": ""
             },
             "require": {
                 "captainhook/captainhook-phar": "^5.29",
                 "captainhook/plugin-composer": "^5.3",
+                "ergebnis/composer-normalize": "^2.56",
                 "ext-dom": "*",
                 "ext-libxml": "*",
                 "ext-tokenizer": "*",
@@ -915,8 +916,7 @@
                 "ramsey/conventional-commits": "^1.7"
             },
             "require-dev": {
-                "bluenostrum/plugin-dependency-analyser": "^1.1",
-                "ergebnis/composer-normalize": "^2.56",
+                "bluenostrum/plugin-dependency-analyser": "^1.2",
                 "phpunit/phpunit": "^13.4.6",
                 "roave/security-advisories": "dev-latest",
                 "symfony/process": "^8.1"
@@ -949,11 +949,9 @@
                                     "unused-dependency"
                                 ],
                                 "packages": [
-                                    "captainhook/captainhook-phar",
-                                    "captainhook/plugin-composer",
                                     "ramsey/conventional-commits"
                                 ],
-                                "reason": "Used from captainhook.json and the Composer plugin hooks, never from PHP code."
+                                "reason": "captainhook.json names its commit-msg validator; no PHP code does."
                             }
                         ]
                     }
@@ -994,10 +992,10 @@
             ],
             "description": "Shared git hooks and check, ci, pre-commit and pre-push pipelines for bluenostrum repositories",
             "support": {
-                "source": "https://github.com/bluenostrum/plugin-captainhook/tree/1.4.0",
+                "source": "https://github.com/bluenostrum/plugin-captainhook/tree/1.5.0",
                 "issues": "https://github.com/bluenostrum/plugin-captainhook/issues"
             },
-            "time": "2026-11-03T13:35:19+00:00"
+            "time": "2026-11-03T15:01:54+00:00"
         },
         {
             "name": "bluenostrum/plugin-infection",
