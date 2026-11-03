@@ -2,8 +2,10 @@
 
 The dependency analysis standard every bluenostrum repository shares, shipped as the configuration
 [composer-dependency-analyser](https://github.com/shipmonk-rnd/composer-dependency-analyser) runs
-with. A repository keeps no `composer-dependency-analyser.php`: its `deps` script points the
-analyser at this package's, and its `composer.json` lists the few errors the analyser cannot judge.
+with, and the `composer deps` command that runs it. A repository keeps no
+`composer-dependency-analyser.php` and no `deps` script: the command points the analyser at this
+package's configuration, and the repository's `composer.json` lists the few errors the analyser
+cannot judge.
 
 ## Installation
 
@@ -23,17 +25,32 @@ composer require --dev bluenostrum/plugin-dependency-analyser
 ```
 
 It brings `shipmonk/composer-dependency-analyser` with it, so the repository drops its own
-requirement on it. Delete `composer-dependency-analyser.php`, move its ignores into `composer.json`
-(below), and point the script at the shared configuration:
+requirement on it. The package is a Composer plugin; allow it in `config.allow-plugins`, delete
+`composer-dependency-analyser.php` and the `deps` script, which the command replaces, and move the
+ignores into `composer.json` (below):
 
 ```json
-"scripts": {
-    "deps": [
-        "@putenv XDEBUG_MODE=off",
-        "composer-dependency-analyser --config=vendor/bluenostrum/plugin-dependency-analyser/composer-dependency-analyser.php"
-    ]
+"config": {
+    "allow-plugins": {
+        "bluenostrum/plugin-dependency-analyser": true
+    }
 }
 ```
+
+## Usage
+
+```bash
+composer deps
+```
+
+The command runs the analyser from the repository root on the package's
+`composer-dependency-analyser.php`, with Xdebug off. Nothing on the command line is the
+repository's, so no option of the analyser ignores a kind of error everywhere or points it at
+another `composer.json`.
+
+The package declares the command to `bluenostrum/plugin-captainhook` under
+`extra.bluenostrum.plugin` of its `composer.json` (`"check": ["deps"]`, reading the
+`dependency-analyser` key), so `composer check` and `composer ci` run it.
 
 ## The standard
 
@@ -99,5 +116,6 @@ analyser then stops with a configuration error and checks nothing:
   extensions.
 - A field or setting it does not know.
 
-The analyser's own options would bypass all of this. `bluenostrum/plugin-captainhook`'s `doctor`
-refuses them in the `deps` script, along with a `composer-dependency-analyser.php` at the root.
+The analyser's own options would bypass all of this; `composer deps` passes none, and
+`bluenostrum/plugin-captainhook`'s `doctor` refuses a `deps` script and a
+`composer-dependency-analyser.php` at the root.

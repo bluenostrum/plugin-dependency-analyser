@@ -58,7 +58,7 @@ final readonly class TemporaryProject
                 continue;
             }
 
-            $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+            $entry->isDir() && ! $entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
         }
 
         rmdir($this->root);

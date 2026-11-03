@@ -1,8 +1,8 @@
 {
     "name": "bluenostrum/plugin-dependency-analyser",
-    "description": "The bluenostrum dependency analysis standard, shipped as the configuration every repository runs composer-dependency-analyser with",
+    "description": "The bluenostrum dependency analysis standard, shipped as the configuration every repository runs composer-dependency-analyser with, and the composer deps command",
     "license": "proprietary",
-    "type": "library",
+    "type": "composer-plugin",
     "authors": [
         {
             "name": "Antonio del Olmo",
@@ -11,6 +11,7 @@
     ],
     "require": {
         "php": "^8.5.12",
+        "composer-plugin-api": "^2.6",
         "shipmonk/composer-dependency-analyser": "^1.8.4"
     },
     "require-dev": {
@@ -19,6 +20,7 @@
         "bluenostrum/plugin-phpcs": "^1.14",
         "bluenostrum/plugin-phpstan": "^1.32",
         "bluenostrum/plugin-rector": "^1.3",
+        "composer/composer": "^2.10",
         "php-parallel-lint/php-parallel-lint": "^1.4",
         "phpunit/phpunit": "^13.4.6",
         "roave/security-advisories": "dev-latest",
@@ -88,12 +90,47 @@
                     "composer phpunit",
                     "composer infection"
                 ]
+            },
+            "dependency-analyser": {
+                "ignore": [
+                    {
+                        "errors": [
+                            "dev-dependency-in-prod"
+                        ],
+                        "packages": [
+                            "composer/composer"
+                        ],
+                        "paths": [
+                            "src/Composer"
+                        ],
+                        "reason": "The plugin runs inside Composer, which provides those classes itself; composer-plugin-api is the requirement, and composer/composer serves the analysis and the tests."
+                    },
+                    {
+                        "errors": [
+                            "shadow-dependency"
+                        ],
+                        "packages": [
+                            "symfony/console"
+                        ],
+                        "paths": [
+                            "src/Composer"
+                        ],
+                        "reason": "Composer provides symfony/console to a plugin at run time, as it provides its own classes; requiring it would install a copy beside the one Composer runs."
+                    }
+                ]
+            },
+            "plugin": {
+                "check": [
+                    "deps"
+                ],
+                "settings": "dependency-analyser"
             }
         },
         "captainhook": {
             "config": "vendor/bluenostrum/plugin-captainhook/captainhook.json",
             "force-install": true
-        }
+        },
+        "class": "Bluenostrum\\DependencyAnalyser\\Composer\\Plugin"
     },
     "scripts": {
         "coverage": [

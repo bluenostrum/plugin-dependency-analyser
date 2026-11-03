@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The package is a Composer plugin providing `composer deps`: composer-dependency-analyser on the
+  package's `composer-dependency-analyser.php` over the repository Composer runs from, with Xdebug
+  off. The command line is the package's, so no option of the analyser ignores a kind of error
+  everywhere; a repository deletes its `deps` script and allows the plugin in
+  `config.allow-plugins`. `extra.bluenostrum.plugin` declares the command and the settings key to
+  `bluenostrum/plugin-captainhook`, whose `check` and `ci` run it.
+
 ## [1.2.0] - 2026-11-03
 
 ### Added
