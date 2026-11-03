@@ -54,7 +54,7 @@ final class DepsCommandTest extends TestCase
         $process = new Process(
             [PHP_BINARY, __DIR__ . '/run.php', 'deps', '--no-ansi', '--no-plugins'],
             $project->root,
-            ['NO_COLOR' => '1', 'XDEBUG_MODE' => 'off'],
+            ['COMPOSER' => false, 'NO_COLOR' => '1', 'XDEBUG_MODE' => 'off'],
         );
 
         $process->run();

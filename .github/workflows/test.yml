@@ -1,4 +1,4 @@
-name: vendor/bin/bluenostrum-dev ci
+name: composer ci
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   tests:
-    name: PHP ${{ matrix.php }} • vendor/bin/bluenostrum-dev ci
+    name: PHP ${{ matrix.php }} • composer ci
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -77,7 +77,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --ansi
 
       - name: Run quality + tests
-        run: vendor/bin/bluenostrum-dev ci
+        run: composer ci
 
   lowest-deps:
     name: PHP ${{ matrix.php }} • lowest production deps

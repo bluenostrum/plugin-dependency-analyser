@@ -14,7 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   off. The command line is the package's, so no option of the analyser ignores a kind of error
   everywhere; a repository deletes its `deps` script and allows the plugin in
   `config.allow-plugins`. `extra.bluenostrum.plugin` declares the command and the settings key to
-  `bluenostrum/plugin-captainhook`, whose `check` and `ci` run it.
+  `bluenostrum/plugin-captainhook`, whose `verify` and `ci` run it.
+- The repository itself takes the other tools from the sibling plugins at 2.0, as its consumers
+  do: the scripts and the hand-written `phpcs.xml.dist`, `phpstan.neon` and `rector.php` are gone;
+  its own `deps` script stays.
 
 ## [1.2.0] - 2026-11-03
 

@@ -49,8 +49,8 @@ repository's, so no option of the analyser ignores a kind of error everywhere or
 another `composer.json`.
 
 The package declares the command to `bluenostrum/plugin-captainhook` under
-`extra.bluenostrum.plugin` of its `composer.json` (`"check": ["deps"]`, reading the
-`dependency-analyser` key), so `composer check` and `composer ci` run it.
+`extra.bluenostrum.plugin` of its `composer.json` (`"verify": ["deps"]`, reading the
+`dependency-analyser` key), so `composer verify` and `composer ci` run it.
 
 ## The standard
 
