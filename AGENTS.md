@@ -10,7 +10,7 @@ This is the shared dependency analysis package (`bluenostrum/plugin-dependency-a
 
 A composer script runs one tool and passes arguments through (`composer phpunit -- --filter Settings`): `phpstan`, `psalm`, `phpunit`, `phpcs`, `phpcbf`, `rector` (dry run), `fix` (rector then phpcbf), `lint`, `deps` (this package's own `composer-dependency-analyser.php`, which the analyser reads from the root by default), `coverage`, `infection` (whole tree, CI; the shared configuration of `bluenostrum/plugin-infection`, 100% MSI) and `infection-diff`. Also `composer audit`, `composer validate --strict`, `composer normalize --dry-run`.
 
-The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`extra.captainhook.config` in `composer.json`). This repository runs the package's default pipelines, except `ci`, which `extra.bluenostrum-dev.ci` extends with `composer infection`.
+The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`extra.captainhook.config` in `composer.json`). This repository runs the package's default pipelines, except `ci`, which `extra.bluenostrum.captainhook.ci` extends with `composer infection`.
 
 | Command | Runs | Use |
 |---|---|---|

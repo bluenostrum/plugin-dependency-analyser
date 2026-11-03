@@ -14,7 +14,7 @@
         "shipmonk/composer-dependency-analyser": "^1.8.4"
     },
     "require-dev": {
-        "bluenostrum/plugin-captainhook": "^1.3",
+        "bluenostrum/plugin-captainhook": "^1.4",
         "bluenostrum/plugin-infection": "^1.1",
         "bluenostrum/plugin-phpcs": "^1.14",
         "bluenostrum/plugin-phpstan": "^1.32",
@@ -74,20 +74,22 @@
         "sort-packages": true
     },
     "extra": {
-        "bluenostrum-dev": {
-            "ci": [
-                "composer audit",
-                "composer validate --strict",
-                "composer normalize --dry-run",
-                "composer lint",
-                "composer deps",
-                "composer phpcs",
-                "composer rector",
-                "composer phpstan",
-                "composer psalm",
-                "composer phpunit",
-                "composer infection"
-            ]
+        "bluenostrum": {
+            "captainhook": {
+                "ci": [
+                    "composer audit",
+                    "composer validate --strict",
+                    "composer normalize --dry-run",
+                    "composer lint",
+                    "composer deps",
+                    "composer phpcs",
+                    "composer rector",
+                    "composer phpstan",
+                    "composer psalm",
+                    "composer phpunit",
+                    "composer infection"
+                ]
+            }
         },
         "captainhook": {
             "config": "vendor/bluenostrum/plugin-captainhook/captainhook.json",
