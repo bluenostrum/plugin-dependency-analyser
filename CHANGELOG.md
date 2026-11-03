@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-11-03
+
+### Added
+
+- `composer-dependency-analyser.php`, the configuration every repository's `deps` script passes to
+  composer-dependency-analyser with `--config`: the analyser's defaults, `bin/`, `public/` and
+  `src/` scanned as production code and `tests/` as dev code, and the ignores the project's
+  `composer.json` lists under `extra.bluenostrum-dependency-analyser.ignore`.
+- The preset refuses settings that would weaken the analysis, with every problem at once: an ignore
+  without a reason or a scope, a path outside the project, missing, or alone covering a scanned
+  directory, an error type the analyser cannot ignore on that scope, and unknown fields.
+
+[Unreleased]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/bluenostrum/plugin-dependency-analyser/releases/tag/1.0.0

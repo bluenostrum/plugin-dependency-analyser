@@ -1,0 +1,148 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Bluenostrum\DependencyAnalyser\Tests;
+
+use Bluenostrum\DependencyAnalyser\Preset;
+use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
+
+use function dirname;
+
+use const PHP_BINARY;
+
+/**
+ * Runs the analyser with the shipped composer-dependency-analyser.php, from the root of a project
+ * that borrows this repository's vendor directory, as a consumer runs it.
+ */
+#[CoversClass(Preset::class)]
+final class AnalyserTest extends TestCase
+{
+    private const string CODE = <<<'PHP'
+        <?php
+
+        namespace Acme;
+
+        use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
+
+        final class Clock
+        {
+            public function configuration(): Configuration
+            {
+                return new Configuration();
+            }
+        }
+
+        PHP;
+
+    private function analyse(TemporaryProject $project): Process
+    {
+        $root = dirname(__DIR__);
+
+        $process = new Process(
+            [
+                PHP_BINARY,
+                $root . '/vendor/shipmonk/composer-dependency-analyser/bin/composer-dependency-analyser',
+                '--config=' . $root . '/composer-dependency-analyser.php',
+            ],
+            $project->root,
+            ['NO_COLOR' => '1', 'XDEBUG_MODE' => 'off'],
+        );
+
+        $process->run();
+
+        return $process;
+    }
+
+    /** @param array<string, mixed> $settings */
+    private function project(array $settings): TemporaryProject
+    {
+        $project = new TemporaryProject();
+
+        $project->composer([
+            'name' => 'acme/app',
+            'require' => ['shipmonk/composer-dependency-analyser' => '*'],
+            'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
+            'config' => ['vendor-dir' => __DIR__ . '/../vendor'],
+            'extra' => ['bluenostrum-dependency-analyser' => $settings],
+        ]);
+
+        $project->write('src/Clock.php', self::CODE);
+
+        $project->write('tests/Fixture/Uses.php', "<?php\n\nnew \\Acme\\Missing();\n");
+
+        return $project;
+    }
+
+    #[TestDox('An unknown class outside every ignore fails the run')]
+    public function testFailsAnUnknownClass(): void
+    {
+        $process = $this->analyse($this->project([]));
+
+        Assert::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString(
+            "Found 1 unknown class!\n(unable to autoload those, so we cannot check them)\n\n"
+            . "  • Acme\\Missing\n    in tests/Fixture/Uses.php:3\n",
+            $process->getOutput(),
+        );
+    }
+
+    #[TestDox('An ignore that matches nothing fails the run, as the analyser does by default')]
+    public function testFailsAnUnmatchedIgnore(): void
+    {
+        $project = $this->project([
+            'ignore' => [
+                ['errors' => ['unknown-class'], 'paths' => ['tests/Fixture'], 'reason' => 'A fixture.'],
+                ['errors' => ['unknown-class'], 'paths' => ['src/Clock.php'], 'reason' => 'Nothing to hide.'],
+            ],
+        ]);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString(
+            "Some ignored issues never occurred:\n"
+            . " • Error 'unknown-class' was ignored for path 'src/Clock.php', but it was never applied.\n",
+            $process->getOutput(),
+        );
+    }
+
+    #[TestDox('A project whose ignores all match passes')]
+    public function testPassesAProjectWhoseIgnoresMatch(): void
+    {
+        $project = $this->project([
+            'ignore' => [['errors' => ['unknown-class'], 'paths' => ['tests/Fixture'], 'reason' => 'A fixture.']],
+        ]);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString('No composer issues found', $process->getOutput());
+    }
+
+    #[TestDox('Settings that weaken the analysis stop the run as a configuration error')]
+    public function testStopsOnWeakenedSettings(): void
+    {
+        $project = $this->project(['ignore' => [['errors' => ['unknown-class'], 'paths' => ['tests']]]]);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString(
+            $project->root . "/composer.json weakens the dependency analysis:\n"
+            . '- extra.bluenostrum-dependency-analyser.ignore[0].paths holds "tests", which covers all of tests/: '
+            . "name the paths inside it that need the ignore, or the packages or extensions it is about.\n"
+            . '- extra.bluenostrum-dependency-analyser.ignore[0].reason must say why the analyser cannot see what '
+            . 'it reports: no ignore goes without one.',
+            $process->getErrorOutput(),
+        );
+    }
+}

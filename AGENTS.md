@@ -1,0 +1,47 @@
+# AGENTS.md
+
+This file provides guidance to AI coding agents when working with code in this repository.
+
+## Overview
+
+This is the shared dependency analysis package (`bluenostrum/plugin-dependency-analyser`): `composer-dependency-analyser.php`, the configuration every bluenostrum repository's `deps` script passes to composer-dependency-analyser with `--config`, and `Bluenostrum\DependencyAnalyser\Preset`, which it returns. `README.md` documents the consumer side.
+
+## Commands
+
+A composer script runs one tool and passes arguments through (`composer phpunit -- --filter Settings`): `phpstan`, `psalm`, `phpunit`, `phpcs`, `phpcbf`, `rector` (dry run), `fix` (rector then phpcbf), `lint`, `deps` (this package's own `composer-dependency-analyser.php`, which the analyser reads from the root by default), `coverage`, `infection` (whole tree, CI; the shared configuration of `bluenostrum/plugin-infection`, 100% MSI) and `infection-diff`. Also `composer audit`, `composer validate --strict`, `composer normalize --dry-run`.
+
+The pipelines and the git hooks come from `bluenostrum/plugin-captainhook` (`extra.captainhook.config` in `composer.json`). This repository runs the package's default pipelines, except `ci`, which `extra.bluenostrum-dev.ci` extends with `composer infection`.
+
+| Command | Runs | Use |
+|---|---|---|
+| `composer install` | The dependencies, then the git hooks | Fresh checkout or worktree, before any pipeline |
+| `vendor/bin/bluenostrum-dev check` | Every tool in parallel; prints only failed logs and a summary line (`CHECK_VERBOSE=1` for all) | An answer without a stamp |
+| `vendor/bin/bluenostrum-dev pre-commit` | `check`, skipped when the tree is unchanged since its last pass | Once before committing; the commit hook trusts its stamp |
+| `vendor/bin/bluenostrum-dev pre-push` | `check`, same stamp rule under its own stamp | Push hook |
+| `vendor/bin/bluenostrum-dev ci` | Every tool serially, then full Infection | CI, on PHP 8.5 (`.github/workflows/test.yml`) |
+
+### Validation Loop
+
+Iterate with the scoped composer scripts, then run `vendor/bin/bluenostrum-dev pre-commit` once. Every step passes with zero errors.
+
+## Architecture
+
+- `composer-dependency-analyser.php` — The shipped configuration: `Preset::for(getcwd())`. The analyser loads the project's autoloader before it and runs from the project root, so the classes resolve from the consumer's `vendor/` and `getcwd()` is the root whose `composer.json` the analyser reads too.
+- `src/Preset.php` — `Preset::for($root)` returns a `Configuration` on the analyser's defaults, with the layout directories `Project::scanned()` names added as scan paths and each `Ignore` that `Settings::of()` makes applied. A setting belongs here only when it holds for every repository; one repository's difference goes in its own `composer.json`.
+- `src/Project.php` — `@internal`: the project's `composer.json`, its `extra.bluenostrum-dependency-analyser`, the layout directories that exist (`bin/`, `public/`, `src/` as production code, `tests/` as dev code), and `relative()`, which normalises a path or refuses one that is absolute or climbs with `..`.
+- `src/Settings.php` — `@internal`: validates the settings and throws `InvalidSettings` with every problem at once, one line each with its fix; the analyser reports a configuration file's exception as a configuration error and runs nothing. A path on its own may not cover a scanned directory whole; an error type must be one the analyser can ignore on the entry's scope, checked here so every problem is reported, not only the analyser's first.
+- `src/Ignore.php` — `@internal`: one validated entry, applied to the `Configuration` through the analyser's scoped ignore methods only; it never calls `ignoreErrors()`, which ignores an error type everywhere.
+- `tests/` — `ProjectTest`, `SettingsTest` (each refusal's exact message, and the ignores valid settings make) and `PresetTest` (what the configuration ignores, through the analyser's `IgnoreList`) build projects in `TemporaryProject`. `AnalyserTest` runs the real analyser with the shipped file on a project whose `config.vendor-dir` is this repository's `vendor/`.
+
+## Rules
+
+- A change to what `Preset` scans, what `Settings` accepts or refuses, or a message changes every repository: update `README.md` in the same commit, and run `vendor/bin/composer-dependency-analyser --config=<this package>/composer-dependency-analyser.php` in each consumer before committing.
+- No option that weakens the analysis for a whole project (`ignoreErrors()`, `disableExtensionsAnalysis()`, `disableReportingUnmatchedIgnores()`, `ignoreUnknownClasses*()`) is reachable from the settings.
+
+## Development Standards
+
+- PHP 8.5.12+ with strict types
+- The `Bluenostrum` coding standard of `bluenostrum/plugin-phpcs`
+- PHPStan level max with the shared rules of `bluenostrum/plugin-phpstan`, Psalm level 1
+- Rector from `bluenostrum/plugin-rector`'s `Preset`
+- Commit messages follow Conventional Commits; no AI credit in commits (enforced by the `commit-msg` hook from `bluenostrum/plugin-captainhook`)
