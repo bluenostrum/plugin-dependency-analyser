@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8afdb60de47f27f57c690c3256020f87",
+    "content-hash": "264e55f2357c5c320d05211f52b322bd",
     "packages": [
         {
             "name": "shipmonk/composer-dependency-analyser",

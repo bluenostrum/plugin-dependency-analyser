@@ -8,8 +8,12 @@ use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
+use ShipMonk\ComposerDependencyAnalyser\SymbolKind;
+use ShipMonk\ComposerDependencyAnalyser\UsedSymbolExtractor;
 use SplFileInfo;
 
+use function array_filter;
+use function array_key_exists;
 use function array_keys;
 use function array_unique;
 use function explode;
@@ -21,12 +25,15 @@ use function is_dir;
 use function is_readable;
 use function is_string;
 use function json_decode;
+use function ksort;
 use function ltrim;
 use function preg_match_all;
 use function sort;
 use function sprintf;
 use function str_replace;
 use function str_starts_with;
+use function strrpos;
+use function substr;
 
 /**
  * The project the analyser runs on: its composer.json and the directories of the standard layout
@@ -59,6 +66,9 @@ final readonly class Project
     /** The package types a tool loads, which code never names. */
     private const array TOOL_LOADED = ['composer-plugin', 'phpcodesniffer-standard', 'phpstan-extension'];
 
+    /** The package that runs a Composer plugin and provides its own classes and those of its requirements. */
+    private const string COMPOSER = 'composer/composer';
+
     /** @param array<mixed> $composer */
     private function __construct(
         public string $root,
@@ -83,6 +93,84 @@ final readonly class Project
         }
 
         return new self($root, $composer);
+    }
+
+    /**
+     * The class-like names the PHP files under a directory of the root use, as the analyser reads them.
+     *
+     * @return list<string>
+     */
+    private function classesIn(string $directory): array
+    {
+        $classes = [];
+
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($this->root . '/' . $directory, FilesystemIterator::SKIP_DOTS),
+        );
+
+        foreach ($files as $file) {
+            if (! $file instanceof SplFileInfo || $file->getExtension() !== 'php') {
+                continue;
+            }
+
+            $symbols = new UsedSymbolExtractor((string) file_get_contents($file->getPathname()))->parseUsedSymbols([]);
+
+            foreach (array_keys($symbols[SymbolKind::CLASSLIKE] ?? []) as $class) {
+                $classes[] = $class;
+            }
+        }
+
+        return $classes;
+    }
+
+    /**
+     * For a project of type composer-plugin, the packages Composer provides to it at run time, its
+     * own and those it requires as installed, that the production layout directories name and
+     * composer.json does not require for production: each with whether require-dev lists it, and the
+     * directories that name it. A package is told by its PSR-4 namespaces, the longest prefix
+     * deciding, so Composer\Semver\ is composer/semver and not composer/composer.
+     *
+     * @return list<array{package: string, dev: bool, paths: list<string>}>
+     */
+    public function composerProvided(): array
+    {
+        if (($this->composer['type'] ?? null) !== 'composer-plugin') {
+            return [];
+        }
+
+        $prefixes = $this->namespaces($this->installedByName());
+
+        $named = [];
+
+        foreach (array_keys(array_filter($this->scanned(), static fn (bool $dev): bool => ! $dev)) as $directory) {
+            foreach ($this->classesIn($directory) as $class) {
+                $package = $this->packageOf($class, $prefixes);
+
+                if ($package === null || in_array($directory, $named[$package] ?? [], true)) {
+                    continue;
+                }
+
+                $named[$package][] = $directory;
+            }
+        }
+
+        ksort($named);
+
+        $required = array_keys($this->map($this->composer['require'] ?? null));
+
+        $requiredDev = array_keys($this->map($this->composer['require-dev'] ?? null));
+
+        $provided = [];
+
+        foreach ($named as $package => $paths) {
+            if (in_array($package, $required, true)) {
+                continue;
+            }
+
+            $provided[] = ['package' => $package, 'dev' => in_array($package, $requiredDev, true), 'paths' => $paths];
+        }
+
+        return $provided;
     }
 
     /**
@@ -148,10 +236,81 @@ final readonly class Project
         return $this->map($this->value(json_decode($json, true), 'packages'));
     }
 
+    /**
+     * The installed packages by name; those without one are left out.
+     *
+     * @return array<string, array<mixed>>
+     */
+    private function installedByName(): array
+    {
+        $packages = [];
+
+        foreach ($this->installed() as $package) {
+            $name = $this->text($package, 'name');
+
+            if ($name === null || ! is_array($package)) {
+                continue;
+            }
+
+            $packages[$name] = $package;
+        }
+
+        return $packages;
+    }
+
     /** @return array<mixed> the value when it is an array, else none */
     private function map(mixed $value): array
     {
         return is_array($value) ? $value : [];
+    }
+
+    /**
+     * The PSR-4 namespace prefixes of composer/composer and of the installed packages it requires,
+     * each to its package.
+     *
+     * @param array<string, array<mixed>> $installed
+     *
+     * @return array<array-key, string>
+     */
+    private function namespaces(array $installed): array
+    {
+        $required = $this->map($this->value($installed[self::COMPOSER] ?? null, 'require'));
+
+        $prefixes = [];
+
+        foreach ($installed as $name => $package) {
+            if ($name !== self::COMPOSER && ! array_key_exists($name, $required)) {
+                continue;
+            }
+
+            foreach (array_keys($this->map($this->value($package['autoload'] ?? null, 'psr-4'))) as $prefix) {
+                $prefixes[$prefix] = $name;
+            }
+        }
+
+        return $prefixes;
+    }
+
+    /**
+     * The package of the longest namespace prefix the class is in, or null when none is a package's.
+     *
+     * @param array<array-key, string> $prefixes
+     */
+    private function packageOf(string $class, array $prefixes): string|null
+    {
+        $namespace = $class;
+
+        while (($end = strrpos($namespace, '\\')) !== false) {
+            $namespace = substr($namespace, 0, $end);
+
+            $package = $prefixes[$namespace . '\\'] ?? null;
+
+            if ($package !== null) {
+                return $package;
+            }
+        }
+
+        return null;
     }
 
     /**

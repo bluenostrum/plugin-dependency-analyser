@@ -15,6 +15,9 @@ use ShipMonk\ComposerDependencyAnalyser\Config\Ignore\IgnoreList;
 use ShipMonk\ComposerDependencyAnalyser\Config\PathToScan;
 
 use function array_map;
+use function json_encode;
+
+use const JSON_THROW_ON_ERROR;
 
 #[CoversClass(Preset::class)]
 #[CoversClass(Ignore::class)]
@@ -269,5 +272,55 @@ final class PresetTest extends TestCase
         Assert::assertFalse($ignores->shouldIgnoreError('unused-dependency', $test, 'phpunit/phpunit'));
 
         Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', $test, 'acme/other'));
+    }
+
+    #[TestDox('In a Composer plugin, what Composer provides is spared the error it would get, where it is named')]
+    public function testSparesWhatComposerProvidesInAPlugin(): void
+    {
+        $project = $this->project();
+
+        $project->composer(['type' => 'composer-plugin', 'require-dev' => ['composer/composer' => '^2']]);
+
+        $project->write('vendor/composer/installed.json', json_encode([
+            'packages' => [
+                [
+                    'name' => 'composer/composer',
+                    'require' => ['symfony/console' => '^7'],
+                    'autoload' => ['psr-4' => ['Composer\\' => 'src/Composer/']],
+                ],
+                ['name' => 'symfony/console', 'autoload' => ['psr-4' => ['Symfony\\Component\\Console\\' => '']]],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $project->write('src/Plugin.php', <<<'PHP'
+            <?php
+
+            namespace Acme;
+
+            use Composer\Plugin\PluginInterface;
+            use Symfony\Component\Console\Command\Command;
+
+            final class Plugin extends Command implements PluginInterface
+            {
+            }
+            PHP);
+
+        $ignores = Preset::for($project->root)->getIgnoreList();
+
+        $plugin = $project->root . '/src/Plugin.php';
+
+        $test = $project->root . '/tests/BTest.php';
+
+        Assert::assertTrue($ignores->shouldIgnoreError('dev-dependency-in-prod', $plugin, 'composer/composer'));
+
+        Assert::assertTrue($ignores->shouldIgnoreError('shadow-dependency', $plugin, 'symfony/console'));
+
+        Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', $plugin, 'composer/composer'));
+
+        Assert::assertFalse($ignores->shouldIgnoreError('dev-dependency-in-prod', $plugin, 'symfony/console'));
+
+        Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', $test, 'symfony/console'));
+
+        Assert::assertSame([], $ignores->getUnusedIgnores());
     }
 }

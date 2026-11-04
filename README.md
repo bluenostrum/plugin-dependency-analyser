@@ -60,7 +60,7 @@ nothing. It scans the `autoload` and `autoload-dev` paths, and also `bin/`, `pub
 production code and `tests/` as dev code, whichever exist, so entry points such as `bin/app.php`
 and `public/index.php` need no setting.
 
-Three kinds of use the analyser cannot see in code need no setting either:
+Four kinds of use the analyser cannot see in code need no setting either:
 
 - **Classes `config/` names.** Every class name in a YAML, XML or NEON file under `config/` counts
   as used, so a package the service configuration wires by class name, such as `Monolog\Logger` or
@@ -74,6 +74,14 @@ Three kinds of use the analyser cannot see in code need no setting either:
   Its tests may name PHPUnit classes without a shadow-dependency report; production code naming
   them is still reported. A project that requires `phpunit/phpunit` directly gets no such
   exception, since it needs none.
+- **Packages Composer provides to a plugin.** In a project of type `composer-plugin`, Composer
+  runs the plugin and provides its own classes and those of the packages it requires, such as
+  `symfony/console` and `symfony/process`. The plugin requires `composer-plugin-api`, keeping
+  `composer/composer` in `require-dev` for the analysis and the tests, so naming those classes
+  would be reported as dev-in-production or as a shadow dependency. Where `bin/`, `public/` or `src/`
+  names one (a class of `composer/composer`, or of a package it requires, by the PSR-4 namespaces of
+  `vendor/composer/installed.json`), that report is not made in that directory. Tests are still
+  checked, as is a package `require` lists, which gets no report to spare.
 
 ## Ignores
 

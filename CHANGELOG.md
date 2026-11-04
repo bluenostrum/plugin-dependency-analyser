@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A project of type `composer-plugin` may name in `bin/`, `public/` and `src/` what Composer
+  provides at run time, `composer/composer` and the packages it requires, without a shadow or
+  dev-in-production report there, so it drops its own ignores for them. Such an ignore left in
+  `composer.json` now matches nothing and fails the run.
+
 ## [2.0.0] - 2026-11-04
 
 ### Added

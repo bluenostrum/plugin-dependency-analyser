@@ -92,34 +92,6 @@
                     "composer deps"
                 ]
             },
-            "dependency-analyser": {
-                "ignore": [
-                    {
-                        "errors": [
-                            "dev-dependency-in-prod"
-                        ],
-                        "packages": [
-                            "composer/composer"
-                        ],
-                        "paths": [
-                            "src/Composer"
-                        ],
-                        "reason": "The plugin runs inside Composer, which provides those classes itself; composer-plugin-api is the requirement, and composer/composer serves the analysis and the tests."
-                    },
-                    {
-                        "errors": [
-                            "shadow-dependency"
-                        ],
-                        "packages": [
-                            "symfony/console"
-                        ],
-                        "paths": [
-                            "src/Composer"
-                        ],
-                        "reason": "Composer provides symfony/console to a plugin at run time, as it provides its own classes; requiring it would install a copy beside the one Composer runs."
-                    }
-                ]
-            },
             "phpunit": {
                 "ini": {
                     "zend.assertions": "0"

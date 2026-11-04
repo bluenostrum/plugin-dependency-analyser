@@ -77,6 +77,24 @@ final class ProjectTest extends TestCase
         Assert::assertSame([], Project::at($project->root)->configuredClasses());
     }
 
+    #[TestDox('Composer provides nothing a plugin can name while it is not installed')]
+    public function testReadsNothingComposerProvidesWithoutComposerInstalled(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer(['type' => 'composer-plugin']);
+
+        $project->write('src/Plugin.php', "<?php\n\nnew \\Composer\\Factory();\n");
+
+        Assert::assertSame([], Project::at($project->root)->composerProvided());
+
+        $project->write('vendor/composer/installed.json', $this->installed([
+            ['name' => 'composer/semver', 'autoload' => ['psr-4' => ['Composer\\' => 'src/']]],
+        ]));
+
+        Assert::assertSame([], Project::at($project->root)->composerProvided());
+    }
+
     #[TestDox('No package counts as tool-loaded while none is installed, or the list is unreadable')]
     public function testReadsNoToolLoadedPackagesWithoutTheInstalledList(): void
     {
@@ -236,6 +254,75 @@ final class ProjectTest extends TestCase
             ['acme/standard', 'acme/plugin', 'acme/extension'],
             Project::at($project->root)->toolLoadedPackages(),
         );
+    }
+
+    #[TestDox("A Composer plugin's production code names what Composer provides, by longest namespace prefix")]
+    public function testReadsWhatComposerProvides(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer([
+            'type' => 'composer-plugin',
+            'require' => ['composer/semver' => '^3'],
+            'require-dev' => ['composer/composer' => '^2'],
+        ]);
+
+        $project->write('vendor/composer/installed.json', $this->installed([
+            ['autoload' => ['psr-4' => ['Acme\\' => 'src/']]],
+            ['name' => 'symfony/process', 'autoload' => ['psr-4' => ['Symfony\\Component\\Process\\' => '']]],
+            [
+                'name' => 'composer/composer',
+                'require' => ['php' => '^8', 'composer/semver' => '^3', 'symfony/console' => '^7'],
+                'autoload' => ['psr-4' => ['' => 'fallback/', 'Composer\\' => 'src/Composer/']],
+            ],
+            ['name' => 'composer/semver', 'autoload' => ['psr-4' => ['Composer\\Semver\\' => 'src/']]],
+            ['name' => 'symfony/console', 'autoload' => ['psr-4' => ['Symfony\\Component\\Console\\' => '']]],
+        ]));
+
+        $project->write('bin/run.php', "<?php\n\nnew \\Symfony\\Component\\Console\\Application();\n");
+
+        $project->write('public/index.php', "<?php\n\n// Composer\\Factory, in a comment only.\nnew \\Acme\\App();\n");
+
+        $project->write('public/view.phtml', "<?php\n\nnew \\Composer\\Factory();\n");
+
+        $project->write('src/Plugin.php', <<<'PHP'
+            <?php
+
+            namespace Acme;
+
+            use Composer\Plugin\PluginInterface;
+            use Composer\Semver\VersionParser;
+            use Symfony\Component\Console\Command\Command;
+            use Symfony\Component\Process\Process;
+
+            final class Plugin implements PluginInterface
+            {
+                public function run(VersionParser $parser, Command $command, Process $process): void
+                {
+                }
+            }
+            PHP);
+
+        $project->write(
+            'src/Command.php',
+            "<?php\n\nnamespace Acme;\n\nfinal class Command extends \\Composer\\Command\\BaseCommand {}\n",
+        );
+
+        $project->write('src/notes.txt', 'Symfony\\Component\\Console\\Notes');
+
+        $project->write('tests/PluginTest.php', "<?php\n\nnew \\Composer\\Factory();\n");
+
+        Assert::assertSame(
+            [
+                ['package' => 'composer/composer', 'dev' => true, 'paths' => ['src']],
+                ['package' => 'symfony/console', 'dev' => false, 'paths' => ['bin', 'src']],
+            ],
+            Project::at($project->root)->composerProvided(),
+        );
+
+        $project->composer(['type' => 'library', 'require-dev' => ['composer/composer' => '^2']]);
+
+        Assert::assertSame([], Project::at($project->root)->composerProvided());
     }
 
     #[TestDox('A composer.json that holds no JSON object is refused')]

@@ -67,6 +67,26 @@ final class AnalyserTest extends TestCase
 
         CODE;
 
+    /** A Composer plugin's command, naming what Composer provides at run time. */
+    private const string PLUGIN = <<<'CODE'
+        <?php
+
+        namespace Acme;
+
+        use Composer\Command\BaseCommand;
+        use Symfony\Component\Console\Input\InputInterface;
+        use Symfony\Component\Console\Output\OutputInterface;
+
+        final class Plugin extends BaseCommand
+        {
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                return 0;
+            }
+        }
+
+        CODE;
+
     private function analyse(TemporaryProject $project): Process
     {
         $root = dirname(__DIR__);
@@ -140,6 +160,46 @@ final class AnalyserTest extends TestCase
         Assert::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
 
         Assert::assertStringContainsString('phpunit/phpunit', $process->getOutput());
+    }
+
+    #[TestDox('A Composer plugin names what Composer provides at run time without an ignore; a library may not')]
+    public function testCountsWhatComposerProvidesInAPluginOnly(): void
+    {
+        $settings = [
+            'ignore' => [['errors' => ['unknown-class'], 'paths' => ['tests/Fixture'], 'reason' => 'A fixture.']],
+        ];
+
+        $project = $this->project($settings);
+
+        $project->write('src/Plugin.php', self::PLUGIN);
+
+        $composer = [
+            'name' => 'acme/plugin',
+            'type' => 'composer-plugin',
+            'require' => ['shipmonk/composer-dependency-analyser' => '*'],
+            'require-dev' => ['composer/composer' => '*'],
+            'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
+            'config' => ['vendor-dir' => __DIR__ . '/../vendor'],
+            'extra' => ['bluenostrum' => ['dependency-analyser' => $settings]],
+        ];
+
+        $project->composer($composer);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        $composer['type'] = 'library';
+
+        $project->composer($composer);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString('composer/composer', $process->getOutput());
+
+        Assert::assertStringContainsString('symfony/console', $process->getOutput());
     }
 
     #[TestDox('An unknown class outside every ignore fails the run')]
