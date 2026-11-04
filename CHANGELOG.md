@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The repository itself takes the other tools from the sibling plugins at 2.0, as its consumers
   do: the scripts and the hand-written `phpcs.xml.dist`, `phpstan.neon` and `rector.php` are gone;
   its own `deps` script stays.
+- The repository runs Psalm through `bluenostrum/plugin-psalm`: `psalm.xml` is gone, and what it added to the shared configuration lives under `extra.bluenostrum.psalm` in `composer.json`. The plugin brings Psalm 7 itself, so `vimeo/psalm` leaves `require-dev`.
 
 ## [1.2.0] - 2026-11-03
 
