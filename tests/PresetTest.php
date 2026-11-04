@@ -73,6 +73,37 @@ final class PresetTest extends TestCase
         Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', null, 'acme/plugin'));
     }
 
+    #[TestDox('The paths extra.bluenostrum.exclude lists are not scanned, patterns expanded')]
+    public function testExcludesTheListedPaths(): void
+    {
+        $project = $this->project();
+
+        $project->write('src/Generated/A.php');
+
+        $project->composer([
+            'extra' => [
+                'bluenostrum' => [
+                    'exclude' => [
+                        ['paths' => ['tests/Fix*', 'src/B.php'], 'reason' => 'Fixtures.'],
+                        ['paths' => ['src/Generated'], 'reason' => 'Generated.'],
+                    ],
+                ],
+            ],
+        ]);
+
+        $configuration = Preset::for($project->root);
+
+        Assert::assertTrue($configuration->isExcludedFilepath($project->root . '/tests/Fixture/A.php'));
+
+        Assert::assertTrue($configuration->isExcludedFilepath($project->root . '/src/B.php'));
+
+        Assert::assertTrue($configuration->isExcludedFilepath($project->root . '/src/Generated/A.php'));
+
+        Assert::assertFalse($configuration->isExcludedFilepath($project->root . '/tests/BTest.php'));
+
+        Assert::assertFalse($configuration->isExcludedFilepath($project->root . '/src/Bridge/A.php'));
+    }
+
     #[TestDox('An ignore on dependencies and paths holds for those dependencies inside those paths only')]
     public function testIgnoresOnDependenciesAndPaths(): void
     {
@@ -222,6 +253,41 @@ final class PresetTest extends TestCase
         Assert::assertFalse($configuration->getIgnoreList()->shouldIgnoreError('shadow-dependency', null, 'acme/a'));
 
         Assert::assertSame([], $configuration->getForceUsedSymbols());
+    }
+
+    #[TestDox('In a Composer plugin, what only an excluded path names is spared nothing, since it is not scanned')]
+    public function testSparesNothingAnExcludedPathNames(): void
+    {
+        $project = $this->project();
+
+        $project->composer([
+            'type' => 'composer-plugin',
+            'require-dev' => ['composer/composer' => '^2'],
+            'extra' => ['bluenostrum' => ['exclude' => [['paths' => ['src/Bridge'], 'reason' => 'A fixture.']]]],
+        ]);
+
+        $project->write('vendor/composer/installed.json', json_encode([
+            'packages' => [
+                [
+                    'name' => 'composer/composer',
+                    'require' => ['symfony/console' => '^7'],
+                    'autoload' => ['psr-4' => ['Composer\\' => 'src/Composer/']],
+                ],
+                ['name' => 'symfony/console', 'autoload' => ['psr-4' => ['Symfony\\Component\\Console\\' => '']]],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $project->write('src/B.php', "<?php\n\nnew \\Composer\\Factory();\n");
+
+        $project->write('src/Bridge/A.php', "<?php\n\nnew \\Symfony\\Component\\Console\\Application();\n");
+
+        $ignores = Preset::for($project->root)->getIgnoreList();
+
+        $source = $project->root . '/src/B.php';
+
+        Assert::assertTrue($ignores->shouldIgnoreError('dev-dependency-in-prod', $source, 'composer/composer'));
+
+        Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', $source, 'symfony/console'));
     }
 
     #[TestDox('Without bluenostrum/plugin-phpunit, or without dev code, PHPUnit is spared nothing')]

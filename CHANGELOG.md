@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `extra.bluenostrum.exclude`, the paths every bluenostrum tool leaves out, each entry with `paths`
+  and a `reason`: the analyser does not scan them. A path may hold `*`, matching within one path
+  segment. The preset refuses, with every problem at once, an exclusion without a reason or with
+  another field, and a path that is absolute, climbs out with `..`, matches nothing, or covers the
+  root or all of `bin/`, `public/`, `src/` or `tests/`. What only an excluded path names of what
+  Composer provides to a plugin is spared nothing, since it is not scanned.
+
 ## [2.1.1] - 2026-11-04
 
 ### Fixed

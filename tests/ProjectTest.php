@@ -61,6 +61,8 @@ final class ProjectTest extends TestCase
         $project->composer([]);
 
         Assert::assertNull(Project::at($project->root)->settings());
+
+        Assert::assertNull(Project::at($project->root)->exclusions());
     }
 
     #[TestDox('A project without config/ names no class there')]
@@ -210,16 +212,25 @@ final class ProjectTest extends TestCase
         );
     }
 
-    #[TestDox('The settings are what extra.bluenostrum.dependency-analyser holds')]
+    #[TestDox('The settings and the exclusions are what extra.bluenostrum.dependency-analyser and exclude hold')]
     public function testReadsTheSettings(): void
     {
         $project = new TemporaryProject();
 
-        $project->settings(['ignore' => []]);
+        $project->composer([
+            'extra' => [
+                'bluenostrum' => [
+                    'dependency-analyser' => ['ignore' => []],
+                    'exclude' => [['paths' => ['tests/Fixture'], 'reason' => 'R.']],
+                ],
+            ],
+        ]);
 
         $read = Project::at($project->root);
 
         Assert::assertSame(['ignore' => []], $read->settings());
+
+        Assert::assertSame([['paths' => ['tests/Fixture'], 'reason' => 'R.']], $read->exclusions());
 
         Assert::assertSame($project->root . '/composer.json', $read->file());
     }
@@ -323,6 +334,42 @@ final class ProjectTest extends TestCase
         $project->composer(['type' => 'library', 'require-dev' => ['composer/composer' => '^2']]);
 
         Assert::assertSame([], Project::at($project->root)->composerProvided());
+    }
+
+    #[TestDox('What Composer provides is not read from an excluded path, told by its prefix as the analyser does')]
+    public function testReadsWhatComposerProvidesOutsideTheExcludedPaths(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer(['type' => 'composer-plugin', 'require-dev' => ['composer/composer' => '^2']]);
+
+        $project->write('vendor/composer/installed.json', $this->installed([
+            [
+                'name' => 'composer/composer',
+                'require' => ['symfony/console' => '^7', 'symfony/process' => '^7'],
+                'autoload' => ['psr-4' => ['Composer\\' => 'src/Composer/']],
+            ],
+            ['name' => 'symfony/console', 'autoload' => ['psr-4' => ['Symfony\\Component\\Console\\' => '']]],
+            ['name' => 'symfony/process', 'autoload' => ['psr-4' => ['Symfony\\Component\\Process\\' => '']]],
+        ]));
+
+        $project->write('bin/run.php', "<?php\n\nnew \\Symfony\\Component\\Console\\Application();\n");
+
+        $project->write('src/Plugin.php', "<?php\n\nnew \\Composer\\Factory();\n");
+
+        $project->write('src/Fixture/Uses.php', "<?php\n\nnew \\Symfony\\Component\\Process\\Process([]);\n");
+
+        $project->write('src/FixtureLoader.php', "<?php\n\nnew \\Symfony\\Component\\Console\\Input\\ArgvInput();\n");
+
+        Assert::assertSame(
+            [
+                ['package' => 'composer/composer', 'dev' => true, 'paths' => ['src']],
+                ['package' => 'symfony/console', 'dev' => false, 'paths' => ['bin']],
+            ],
+            Project::at($project->root)->composerProvided(
+                [$project->root . '/public', $project->root . '/src/Fixture'],
+            ),
+        );
     }
 
     #[TestDox('A composer.json that holds no JSON object is refused')]

@@ -252,6 +252,28 @@ final class AnalyserTest extends TestCase
         Assert::assertStringContainsString('symfony/process', $process->getOutput());
     }
 
+    #[TestDox('An unknown class inside an excluded path no longer fails the run, nor needs an ignore')]
+    public function testPassesAnUnknownClassInAnExcludedPath(): void
+    {
+        $project = $this->project([]);
+
+        $project->composer([
+            'name' => 'acme/app',
+            'require' => ['shipmonk/composer-dependency-analyser' => '*'],
+            'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
+            'config' => ['vendor-dir' => __DIR__ . '/../vendor'],
+            'extra' => [
+                'bluenostrum' => ['exclude' => [['paths' => ['tests/Fix*'], 'reason' => 'Names missing classes.']]],
+            ],
+        ]);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString('No composer issues found', $process->getOutput());
+    }
+
     #[TestDox('A project whose ignores all match passes')]
     public function testPassesAProjectWhoseIgnoresMatch(): void
     {
@@ -281,6 +303,34 @@ final class AnalyserTest extends TestCase
         Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
 
         Assert::assertStringContainsString('No composer issues found', $process->getOutput());
+    }
+
+    #[TestDox('A Composer plugin passes when only an excluded path names a package Composer provides')]
+    public function testPassesWhatOnlyAnExcludedPathOfAPluginNames(): void
+    {
+        $project = $this->project([]);
+
+        $project->write('src/Plugin.php', self::PLUGIN);
+
+        $project->write('src/Fixture/Runs.php', "<?php\n\nnew \\Symfony\\Component\\Process\\Process([]);\n");
+
+        $project->composer([
+            'name' => 'acme/plugin',
+            'type' => 'composer-plugin',
+            'require' => ['shipmonk/composer-dependency-analyser' => '*'],
+            'require-dev' => ['composer/composer' => '*'],
+            'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
+            'config' => ['vendor-dir' => __DIR__ . '/../vendor'],
+            'extra' => [
+                'bluenostrum' => [
+                    'exclude' => [['paths' => ['tests/Fixture', 'src/Fixture'], 'reason' => 'Fixtures.']],
+                ],
+            ],
+        ]);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
     }
 
     #[TestDox('Settings that weaken the analysis stop the run as a configuration error')]

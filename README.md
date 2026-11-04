@@ -83,6 +83,40 @@ Four kinds of use the analyser cannot see in code need no setting either:
   `vendor/composer/installed.json`), that report is not made in that directory. Tests are still
   checked, as is a package `require` lists, which gets no report to spare.
 
+## Excluded paths
+
+A path that is not code to check, such as fixtures, generated files or a test project, goes under
+`extra.bluenostrum.exclude` in `composer.json`, the key every bluenostrum tool plugin reads, so it is
+listed once for all of them:
+
+```json
+"extra": {
+    "bluenostrum": {
+        "exclude": [
+            {
+                "paths": ["tests/Fixture", "tests/*/generated"],
+                "reason": "Fixtures name classes that do not exist, on purpose."
+            }
+        ]
+    }
+}
+```
+
+| Field | Holds |
+|---|---|
+| `paths` | Paths, relative to the root, of directories or files; `*` matches any characters within one path segment, never across `/` |
+| `reason` | Why the paths are not code to check |
+
+The analyser does not scan an excluded path at all, so its errors need no ignore, and an ignore on
+paths inside it matches nothing and fails the run. In a Composer plugin, what only an excluded path
+names of what Composer provides is spared nothing, since nothing there is reported. The analyser
+tells an excluded path by its prefix, as it does an ignore's: `tests/Fixture` also leaves out
+`tests/FixtureTest.php`.
+
+The preset refuses, with every problem at once, an exclusion that is no object of `paths` and
+`reason`, or holds another field, and a path that is absolute, climbs out with `..`, matches
+nothing, or is or matches the root or all of `bin/`, `public/`, `src/` or `tests/`.
+
 ## Ignores
 
 What the analyser still cannot see, such as a package a DSN selects at runtime, goes under

@@ -12,6 +12,7 @@ use ShipMonk\ComposerDependencyAnalyser\SymbolKind;
 use ShipMonk\ComposerDependencyAnalyser\UsedSymbolExtractor;
 use SplFileInfo;
 
+use function array_any;
 use function array_filter;
 use function array_key_exists;
 use function array_keys;
@@ -98,28 +99,47 @@ final readonly class Project
         return new self($root, $composer);
     }
 
+    /** What extra.bluenostrum holds under the key, or null when composer.json sets none. */
+    private function bluenostrum(string $key): mixed
+    {
+        return $this->value($this->value($this->composer['extra'] ?? null, 'bluenostrum'), $key);
+    }
+
     /**
-     * The class-like names the PHP files under a directory of the root use, as the analyser reads them.
+     * The class-like names the PHP files under a directory of the root use, as the analyser reads them,
+     * leaving out the excluded paths.
+     *
+     * @param list<string> $excluded absolute
      *
      * @return list<string>
      */
-    private function classesIn(string $directory): array
+    private function classesIn(string $directory, array $excluded): array
     {
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($this->root . '/' . $directory, FilesystemIterator::SKIP_DOTS),
         );
 
-        return array_merge([], ...array_map($this->classesOf(...), iterator_to_array($files, false)));
+        return array_merge([], ...array_map(
+            fn (mixed $file): array => $this->classesOf($file, $excluded),
+            iterator_to_array($files, false),
+        ));
     }
 
     /**
-     * The class-like names a PHP file uses, as the analyser reads them; none for any other file.
+     * The class-like names a PHP file uses, as the analyser reads them; none for any other file, nor
+     * for one inside an excluded path, which the analyser tells as it does: by the path's prefix.
+     *
+     * @param list<string> $excluded absolute
      *
      * @return list<string>
      */
-    private function classesOf(mixed $file): array
+    private function classesOf(mixed $file, array $excluded): array
     {
-        if (! $file instanceof SplFileInfo || $file->getExtension() !== 'php') {
+        if (
+            ! $file instanceof SplFileInfo
+            || $file->getExtension() !== 'php'
+            || array_any($excluded, static fn (string $path): bool => str_starts_with($file->getPathname(), $path))
+        ) {
             return [];
         }
 
@@ -133,11 +153,14 @@ final readonly class Project
      * own and those it requires as installed, that the production layout directories name and
      * composer.json does not require for production: each with whether require-dev lists it, and the
      * directories that name it. A package is told by its PSR-4 namespaces, the longest prefix
-     * deciding, so Composer\Semver\ is composer/semver and not composer/composer.
+     * deciding, so Composer\Semver\ is composer/semver and not composer/composer. The excluded paths
+     * are not read, since the analyser does not scan them.
+     *
+     * @param list<string> $excluded absolute
      *
      * @return list<array{package: string, dev: bool, paths: list<string>}>
      */
-    public function composerProvided(): array
+    public function composerProvided(array $excluded = []): array
     {
         if (($this->composer['type'] ?? null) !== 'composer-plugin') {
             return [];
@@ -151,7 +174,7 @@ final readonly class Project
             $packages = array_filter(
                 array_map(
                     fn (string $class): string|null => $this->packageOf($class, $prefixes),
-                    $this->classesIn($directory),
+                    $this->classesIn($directory, $excluded),
                 ),
                 static fn (string|null $package): bool => $package !== null,
             );
@@ -218,6 +241,15 @@ final readonly class Project
         sort($classes);
 
         return $classes;
+    }
+
+    /**
+     * What extra.bluenostrum.exclude holds, the paths every bluenostrum tool leaves out, or null when
+     * composer.json sets none.
+     */
+    public function exclusions(): mixed
+    {
+        return $this->bluenostrum(Settings::EXCLUDE);
     }
 
     public function file(): string
@@ -409,7 +441,7 @@ final readonly class Project
     /** What extra.bluenostrum.dependency-analyser holds, or null when composer.json sets none. */
     public function settings(): mixed
     {
-        return $this->value($this->value($this->composer['extra'] ?? null, 'bluenostrum'), Settings::KEY);
+        return $this->bluenostrum(Settings::KEY);
     }
 
     /** The value when it is a string, else null. */

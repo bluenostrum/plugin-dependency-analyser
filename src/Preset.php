@@ -16,8 +16,9 @@ use function array_map;
  * tool loads by type spared the unused report, the packages a required bluenostrum plugin provides
  * (PHPUnit, through bluenostrum/plugin-phpunit) spared the shadow report in dev code only, in a
  * Composer plugin the packages Composer provides at run time spared the shadow or dev-in-production
- * report in the production directories that name them, and the ignores the project's composer.json
- * sets under extra.bluenostrum.dependency-analyser. Everything
+ * report in the production directories that name them, the ignores the project's composer.json
+ * sets under extra.bluenostrum.dependency-analyser, and the paths it lists under
+ * extra.bluenostrum.exclude left out of the scan. Everything
  * else stays at the analyser's defaults, so an ignore that matches nothing fails the run.
  */
 final class Preset
@@ -27,9 +28,11 @@ final class Preset
     {
         $project = Project::at($root);
 
-        $ignores = Settings::of($project);
+        ['ignores' => $ignores, 'excluded' => $excluded] = Settings::of($project);
 
         $configuration = new Configuration();
+
+        $configuration->addPathsToExclude($excluded);
 
         $devPaths = [];
 
@@ -53,7 +56,7 @@ final class Preset
             }
         }
 
-        foreach ($project->composerProvided() as ['package' => $package, 'dev' => $dev, 'paths' => $paths]) {
+        foreach ($project->composerProvided($excluded) as ['package' => $package, 'dev' => $dev, 'paths' => $paths]) {
             $configuration->ignoreErrorsOnPackageAndPaths(
                 $package,
                 array_map(static fn (string $path): string => $root . '/' . $path, $paths),
