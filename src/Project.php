@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bluenostrum\DependencyAnalyser;
 
+use Bluenostrum\Composer\Project as SharedProject;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -19,9 +20,7 @@ use function array_keys;
 use function array_map;
 use function array_merge;
 use function array_unique;
-use function explode;
 use function file_get_contents;
-use function implode;
 use function in_array;
 use function is_array;
 use function is_dir;
@@ -76,33 +75,32 @@ final readonly class Project
     /** @param array<mixed> $composer */
     private function __construct(
         public string $root,
+        public SharedProject $shared,
         private array $composer,
     ) {
     }
 
+    /**
+     * The project whose composer.json lies at $root, read through the shared Project, with this
+     * package's own messages for a composer.json it cannot read.
+     *
+     * @throws RuntimeException When composer.json is missing, unreadable, or holds no JSON object.
+     */
     public static function at(string $root): self
     {
         $file = $root . '/composer.json';
 
-        $json = is_readable($file) ? file_get_contents($file) : false;
-
-        if ($json === false) {
+        if (! is_readable($file)) {
             throw new RuntimeException(sprintf('No readable composer.json in %s.', $root));
         }
 
-        $composer = json_decode($json, true);
-
-        if (! is_array($composer)) {
-            throw new RuntimeException(sprintf('%s does not hold a JSON object.', $file));
+        try {
+            $shared = SharedProject::at($root);
+        } catch (RuntimeException $runtimeException) {
+            throw new RuntimeException(sprintf('%s does not hold a JSON object.', $file), 0, $runtimeException);
         }
 
-        return new self($root, $composer);
-    }
-
-    /** What extra.bluenostrum holds under the key, or null when composer.json sets none. */
-    private function bluenostrum(string $key): mixed
-    {
-        return $this->value($this->value($this->composer['extra'] ?? null, 'bluenostrum'), $key);
+        return new self($root, $shared, $shared->composer());
     }
 
     /**
@@ -244,22 +242,15 @@ final readonly class Project
         return $classes;
     }
 
-    /**
-     * What extra.bluenostrum.exclude holds, the paths every bluenostrum tool leaves out, or null when
-     * composer.json sets none.
-     */
-    public function exclusions(): mixed
-    {
-        return $this->bluenostrum(Settings::EXCLUDE);
-    }
-
     public function file(): string
     {
-        return $this->root . '/composer.json';
+        return $this->shared->file();
     }
 
     /**
-     * The installed packages of vendor/composer/installed.json; none when it is missing.
+     * The installed packages of vendor/composer/installed.json; none when it is missing, unreadable
+     * or invalid. Read here rather than through the shared Project, which refuses an unreadable
+     * list and a config.vendor-dir outside the project, where the analysis reads both as before.
      *
      * @return array<mixed>
      */
@@ -389,35 +380,6 @@ final readonly class Project
     }
 
     /**
-     * A path relative to the project root, "./src/", "src/." and "src" alike, or null when it is
-     * absolute or climbs out with "..". The root itself is "".
-     */
-    public static function relative(string $path): string|null
-    {
-        $path = str_replace('\\', '/', $path);
-
-        if (str_starts_with($path, '/')) {
-            return null;
-        }
-
-        $segments = [];
-
-        foreach (explode('/', $path) as $segment) {
-            if ($segment === '..') {
-                return null;
-            }
-
-            if ($segment === '' || $segment === '.') {
-                continue;
-            }
-
-            $segments[] = $segment;
-        }
-
-        return implode('/', $segments);
-    }
-
-    /**
      * The layout directories that exist, relative to the root, with whether they hold dev code.
      * The analyser scans them besides the autoload paths, and an ignore on paths alone may cover
      * none of them whole.
@@ -442,7 +404,7 @@ final readonly class Project
     /** What extra.bluenostrum.dependency-analyser holds, or null when composer.json sets none. */
     public function settings(): mixed
     {
-        return $this->bluenostrum(Settings::KEY);
+        return $this->shared->settings(Settings::KEY);
     }
 
     /** The value when it is a string, else null. */

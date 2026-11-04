@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Bluenostrum\DependencyAnalyser\Tests;
 
+use Bluenostrum\Composer\InvalidSettings;
 use Bluenostrum\DependencyAnalyser\Ignore;
-use Bluenostrum\DependencyAnalyser\InvalidSettings;
 use Bluenostrum\DependencyAnalyser\Project;
 use Bluenostrum\DependencyAnalyser\Settings;
 use PHPUnit\Framework\Assert;
@@ -23,7 +23,6 @@ use function preg_quote;
 use function sprintf;
 
 #[CoversClass(Settings::class)]
-#[CoversClass(InvalidSettings::class)]
 final class SettingsTest extends TestCase
 {
     private const string AT = 'extra.bluenostrum.dependency-analyser';

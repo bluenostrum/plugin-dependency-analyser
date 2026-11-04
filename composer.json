@@ -12,6 +12,7 @@
     "require": {
         "php": "^8.5.12",
         "composer-plugin-api": "^2.6",
+        "bluenostrum/plugin-composer": "^1.0",
         "shipmonk/composer-dependency-analyser": "^1.8.4"
     },
     "require-dev": {
@@ -28,6 +29,11 @@
         "symfony/process": "^8.1"
     },
     "repositories": [
+        {
+            "name": "plugin-composer",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-composer"
+        },
         {
             "name": "plugin-captainhook",
             "type": "vcs",

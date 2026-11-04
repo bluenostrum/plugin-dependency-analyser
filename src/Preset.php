@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bluenostrum\DependencyAnalyser;
 
+use Bluenostrum\Composer\InvalidSettings;
 use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
 use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 

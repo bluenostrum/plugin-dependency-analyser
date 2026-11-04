@@ -7,7 +7,6 @@ namespace Bluenostrum\DependencyAnalyser\Tests;
 use Bluenostrum\DependencyAnalyser\Project;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -23,22 +22,6 @@ final class ProjectTest extends TestCase
     private function installed(array $packages): string
     {
         return json_encode(['packages' => $packages], JSON_THROW_ON_ERROR);
-    }
-
-    /** @return iterable<string, array{string, string|null}> */
-    public static function provideRelativePaths(): iterable
-    {
-        yield 'plain' => ['src', 'src'];
-        yield 'dotted and slashed' => ['./src/', 'src'];
-        yield 'trailing dot' => ['src/.', 'src'];
-        yield 'doubled slash' => ['src//Fixture', 'src/Fixture'];
-        yield 'backslashes' => ['tests\\Fixture', 'tests/Fixture'];
-        yield 'the root' => ['.', ''];
-        yield 'empty' => ['', ''];
-        yield 'absolute' => ['/tmp/src', null];
-        yield 'absolute with backslashes' => ['\\tmp\\src', null];
-        yield 'climbing out' => ['../shared', null];
-        yield 'climbing through' => ['src/../tests', null];
     }
 
     #[TestDox('There are no settings without the key, or without an extra object')]
@@ -61,8 +44,6 @@ final class ProjectTest extends TestCase
         $project->composer([]);
 
         Assert::assertNull(Project::at($project->root)->settings());
-
-        Assert::assertNull(Project::at($project->root)->exclusions());
     }
 
     #[TestDox('A project without config/ names no class there')]
@@ -212,7 +193,7 @@ final class ProjectTest extends TestCase
         );
     }
 
-    #[TestDox('The settings and the exclusions are what extra.bluenostrum.dependency-analyser and exclude hold')]
+    #[TestDox('The settings are what extra.bluenostrum.dependency-analyser holds')]
     public function testReadsTheSettings(): void
     {
         $project = new TemporaryProject();
@@ -229,8 +210,6 @@ final class ProjectTest extends TestCase
         $read = Project::at($project->root);
 
         Assert::assertSame(['ignore' => []], $read->settings());
-
-        Assert::assertSame([['paths' => ['tests/Fixture'], 'reason' => 'R.']], $read->exclusions());
 
         Assert::assertSame($project->root . '/composer.json', $read->file());
     }
@@ -394,13 +373,6 @@ final class ProjectTest extends TestCase
         $this->expectExceptionObject(new RuntimeException('No readable composer.json in ' . $project->root . '.'));
 
         Project::at($project->root);
-    }
-
-    #[DataProvider('provideRelativePaths')]
-    #[TestDox('A path is taken relative to the root, or refused when absolute or climbing with ".."')]
-    public function testRelative(string $path, string|null $expected): void
-    {
-        Assert::assertSame($expected, Project::relative($path));
     }
 
     #[TestDox('The layout directories that exist are scanned, tests/ as dev code')]

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Bluenostrum\DependencyAnalyser\Tests;
 
+use Bluenostrum\Composer\InvalidSettings;
 use Bluenostrum\DependencyAnalyser\Ignore;
-use Bluenostrum\DependencyAnalyser\InvalidSettings;
 use Bluenostrum\DependencyAnalyser\Preset;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;

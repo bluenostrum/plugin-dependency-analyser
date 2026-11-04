@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The package requires `bluenostrum/plugin-composer` and reads the project through it:
+  `composer.json`, the settings, `InvalidSettings` and `extra.bluenostrum.exclude` come from the
+  one copy every tool plugin shares, in place of this package's own. Every message stays as it was;
+  the installed packages are still read here, from a `config.vendor-dir` inside the project or
+  outside it, and an unreadable `installed.json` still spares nothing rather than failing the run.
+
 ## [2.2.0] - 2026-11-04
 
 ### Added

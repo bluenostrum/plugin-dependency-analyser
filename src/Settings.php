@@ -4,40 +4,32 @@ declare(strict_types=1);
 
 namespace Bluenostrum\DependencyAnalyser;
 
+use Bluenostrum\Composer\InvalidSettings;
+use Bluenostrum\Composer\Problems;
+use Bluenostrum\Composer\Project as SharedProject;
+use Bluenostrum\Composer\SharedExclusions;
 use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 
-use function addcslashes;
-use function array_diff;
-use function array_filter;
 use function array_is_list;
 use function array_keys;
 use function array_map;
-use function array_merge;
 use function array_search;
 use function file_exists;
-use function glob;
 use function implode;
 use function in_array;
 use function is_array;
+use function is_dir;
 use function is_string;
-use function rtrim;
-use function scandir;
 use function sprintf;
 use function str_starts_with;
-use function strlen;
-use function substr;
 use function trim;
-
-use const GLOB_MARK;
 
 /**
  * The ignores of extra.bluenostrum.dependency-analyser, refused with every problem at once when
  * one would weaken the analysis: an ignore names its error types, a reason, and packages,
  * extensions or paths to scope them to; a path lies inside the project, exists, and on its own
  * covers none of the scanned roots whole. Also the paths of extra.bluenostrum.exclude, which every
- * bluenostrum tool leaves out: each entry names paths, patterns with "*" among them, and a reason;
- * each path lies inside the project, matches something, and covers neither the root nor a scanned
- * root whole.
+ * bluenostrum tool leaves out, as the shared SharedExclusions reads and refuses them.
  *
  * @internal Not part of the package's API; Preset::for() is.
  */
@@ -70,16 +62,10 @@ final class Settings
 
     private const array FIELDS = ['errors', 'packages', 'extensions', 'paths', 'reason'];
 
-    /** The key, under extra.bluenostrum, of the paths every bluenostrum tool leaves out. */
-    public const string EXCLUDE = 'exclude';
-
-    private const string EXCLUDE_AT = 'extra.bluenostrum.' . self::EXCLUDE;
-
-    private const array EXCLUSION_FIELDS = ['paths', 'reason'];
+    /** How the refusal of the settings reads after the file. */
+    private const string FAULT = 'weakens the dependency analysis';
 
     private const string IGNORE_REASON = 'why the analyser cannot see what it reports: no ignore goes without one';
-
-    private const string EXCLUSION_REASON = 'why the paths hold no code to check: no exclusion goes without one';
 
     /** @var list<string> */
     private array $problems = [];
@@ -99,39 +85,6 @@ final class Settings
         }
 
         return null;
-    }
-
-    /**
-     * The scanned roots the matches of one path cover whole: each one the matches hold itself, or
-     * whose every entry, dotfiles included, they hold.
-     *
-     * @param list<string> $matched relative to the root, without a trailing slash
-     *
-     * @return array<int, string>
-     */
-    private function coveredBy(array $matched): array
-    {
-        return array_filter(
-            array_keys($this->project->scanned()),
-            fn (string $root): bool => in_array($root, $matched, true) || $this->emptiedBy($root, $matched),
-        );
-    }
-
-    /**
-     * Whether the matches hold every entry directly inside the scanned root, which holds one at least.
-     *
-     * @param list<string> $matched relative to the root, without a trailing slash
-     */
-    private function emptiedBy(string $root, array $matched): bool
-    {
-        $listing = scandir($this->project->root . '/' . $root);
-
-        $entries = $listing === false ? [] : array_diff($listing, ['.', '..']);
-
-        return $entries !== [] && array_diff(
-            array_map(static fn (string $entry): string => $root . '/' . $entry, $entries),
-            $matched,
-        ) === [];
     }
 
     /** @return list<ErrorType::*> the known error types the entry names */
@@ -170,125 +123,15 @@ final class Settings
     }
 
     /**
-     * The paths of extra.bluenostrum.exclude, absolute, each pattern expanded; none when composer.json
-     * sets none.
-     *
-     * @return list<string>
+     * What a path of extra.bluenostrum.exclude matches, relative to the root, as the analyser
+     * excludes it: absolute, a directory's with a trailing slash so that no sibling sharing its
+     * prefix is excluded.
      */
-    private function excluded(mixed $entries): array
+    private function excluded(string $relative): string
     {
-        if ($entries === null) {
-            return [];
-        }
+        $path = $this->project->root . '/' . $relative;
 
-        if (! is_array($entries) || ! array_is_list($entries)) {
-            $this->problems[] = sprintf(
-                '%s must be a list of exclusions, each an object of paths and reason.',
-                self::EXCLUDE_AT,
-            );
-
-            return [];
-        }
-
-        return array_merge([], ...array_map(
-            fn (int $index, mixed $entry): array => $this->exclusion(
-                sprintf('%s[%d]', self::EXCLUDE_AT, $index),
-                $entry,
-            ),
-            array_keys($entries),
-            $entries,
-        ));
-    }
-
-    /**
-     * The paths of an exclusion: a list of one non-blank string at least.
-     *
-     * @return list<string>
-     */
-    private function excludedPaths(string $at, mixed $value): array
-    {
-        if (! is_array($value) || ! array_is_list($value) || $value === []) {
-            $this->problems[] = sprintf('%s.paths must list at least one path.', $at);
-
-            return [];
-        }
-
-        $paths = [];
-
-        foreach ($value as $path) {
-            if (! is_string($path) || trim($path) === '') {
-                $this->problems[] = sprintf('%s.paths must hold paths only.', $at);
-
-                return [];
-            }
-
-            $paths[] = $path;
-        }
-
-        return $paths;
-    }
-
-    /**
-     * The paths an entry of extra.bluenostrum.exclude matches, absolute, a directory's with a trailing
-     * slash; none when it is no object.
-     *
-     * @return list<string>
-     */
-    private function exclusion(string $at, mixed $entry): array
-    {
-        if (! is_array($entry) || array_is_list($entry)) {
-            $this->problems[] = sprintf('%s must be an object of paths and reason.', $at);
-
-            return [];
-        }
-
-        $this->fields($at, $entry, self::EXCLUSION_FIELDS, 'an exclusion holds paths and reason');
-
-        $paths = array_merge([], ...array_map(
-            fn (string $path): array => $this->matches($at, $path),
-            $this->excludedPaths($at, $entry['paths'] ?? null),
-        ));
-
-        $this->reason($at, $entry['reason'] ?? null, self::EXCLUSION_REASON);
-
-        return $paths;
-    }
-
-    /**
-     * The paths a path or pattern inside the project matches, as matches() hands them out, after
-     * checking it matches something and covers no scanned root whole.
-     *
-     * @return list<string>
-     */
-    private function expanded(string $at, string $path, string $relative): array
-    {
-        $matches = glob(
-            addcslashes($this->project->root, '*?[') . '/' . addcslashes($relative, '?['),
-            GLOB_MARK,
-        );
-
-        $matches = $matches === false ? [] : $matches;
-
-        if ($matches === []) {
-            $this->problems[] = sprintf('%s.paths holds "%s", which matches nothing.', $at, $path);
-        }
-
-        $matched = array_map(
-            fn (string $match): string => rtrim(substr($match, strlen($this->project->root) + 1), '/'),
-            $matches,
-        );
-
-        foreach ($this->coveredBy($matched) as $root) {
-            $this->problems[] = sprintf(
-                '%s.paths holds "%s", which covers all of %s/: name the files or directories inside it that hold '
-                . 'no code to check.',
-                $at,
-                $path,
-                $root,
-            );
-        }
-
-        return $matches;
+        return is_dir($path) ? $path . '/' : $path;
     }
 
     /**
@@ -386,36 +229,6 @@ final class Settings
         return $ignores;
     }
 
-    /**
-     * The paths an exclusion's path or pattern matches, absolute and sorted, a directory's with a
-     * trailing slash so that no sibling sharing its prefix is excluded, after checking it lies inside
-     * the project, is not the project, matches something, and covers no scanned root whole. A "*"
-     * matches within one segment; every other character, of the path and of the root, stands for
-     * itself.
-     *
-     * @return list<string>
-     */
-    private function matches(string $at, string $path): array
-    {
-        $relative = Project::relative($path);
-
-        if ($relative !== null && $relative !== '') {
-            return $this->expanded($at, $path, $relative);
-        }
-
-        $this->problems[] = sprintf(
-            $relative === null
-                ? '%s.paths holds "%s", which is no path inside the project: name one relative to the root, '
-                    . 'without "..".'
-                : '%s.paths holds "%s", which is the whole project: name the files or directories in it that hold '
-                    . 'no code to check.',
-            $at,
-            $path,
-        );
-
-        return [];
-    }
-
     /** @return list<string> none when the entry leaves the field out */
     private function names(string $at, string $field, mixed $value): array
     {
@@ -457,10 +270,14 @@ final class Settings
 
         $ignores = $settings->ignores($project->settings());
 
-        $excluded = $settings->excluded($project->exclusions());
+        $shared = new Problems();
 
-        if ($settings->problems !== []) {
-            throw InvalidSettings::of($project->file(), $settings->problems);
+        $excluded = array_map($settings->excluded(...), SharedExclusions::paths($project->shared, $shared));
+
+        $problems = [...$settings->problems, ...$shared->all()];
+
+        if ($problems !== []) {
+            throw InvalidSettings::of($project->file(), self::FAULT, $problems);
         }
 
         return ['ignores' => $ignores, 'excluded' => $excluded];
@@ -477,7 +294,7 @@ final class Settings
         $paths = [];
 
         foreach ($this->names($at, 'paths', $value) as $path) {
-            $relative = Project::relative($path);
+            $relative = SharedProject::relative($path);
 
             if ($relative === null || $relative === '') {
                 $this->problems[] = sprintf(
