@@ -25,14 +25,14 @@ composer require --dev bluenostrum/plugin-dependency-analyser
 ```
 
 It brings `shipmonk/composer-dependency-analyser` with it, so the repository drops its own
-requirement on it. The package is a Composer plugin; allow it in `config.allow-plugins`, delete
+requirement on it. The package is a Composer plugin; allow it in `config.allow-plugins`, through the `bluenostrum/plugin-*` pattern that covers every bluenostrum plugin, delete
 `composer-dependency-analyser.php` and the `deps` script, which the command replaces, and move the
 ignores into `composer.json` (below):
 
 ```json
 "config": {
     "allow-plugins": {
-        "bluenostrum/plugin-dependency-analyser": true
+        "bluenostrum/plugin-*": true
     }
 }
 ```

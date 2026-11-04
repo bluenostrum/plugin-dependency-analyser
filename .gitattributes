@@ -6,4 +6,3 @@
 /.gitignore                      export-ignore
 /AGENTS.md                       export-ignore
 /composer.lock                   export-ignore
-/phpunit.xml.dist                export-ignore

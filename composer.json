@@ -19,11 +19,11 @@
         "bluenostrum/plugin-infection": "^2.0",
         "bluenostrum/plugin-phpcs": "^2.0",
         "bluenostrum/plugin-phpstan": "^2.0",
+        "bluenostrum/plugin-phpunit": "^1.0",
         "bluenostrum/plugin-psalm": "^1.0",
         "bluenostrum/plugin-rector": "^2.0",
         "composer/composer": "^2.10",
         "php-parallel-lint/php-parallel-lint": "^1.4",
-        "phpunit/phpunit": "^13.4.6",
         "roave/security-advisories": "dev-latest",
         "symfony/process": "^8.1"
     },
@@ -57,6 +57,11 @@
             "name": "plugin-psalm",
             "type": "vcs",
             "url": "https://github.com/bluenostrum/plugin-psalm"
+        },
+        {
+            "name": "plugin-phpunit",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-phpunit"
         }
     ],
     "autoload": {
@@ -71,12 +76,7 @@
     },
     "config": {
         "allow-plugins": {
-            "bluenostrum/plugin-captainhook": true,
-            "bluenostrum/plugin-infection": true,
-            "bluenostrum/plugin-phpcs": true,
-            "bluenostrum/plugin-phpstan": true,
-            "bluenostrum/plugin-psalm": true,
-            "bluenostrum/plugin-rector": true,
+            "bluenostrum/plugin-*": true,
             "captainhook/captainhook-phar": true,
             "captainhook/plugin-composer": true,
             "dealerdirect/phpcodesniffer-composer-installer": true,
@@ -119,6 +119,11 @@
                         "reason": "Composer provides symfony/console to a plugin at run time, as it provides its own classes; requiring it would install a copy beside the one Composer runs."
                     }
                 ]
+            },
+            "phpunit": {
+                "ini": {
+                    "zend.assertions": "0"
+                }
             },
             "plugin": {
                 "settings": "dependency-analyser",
