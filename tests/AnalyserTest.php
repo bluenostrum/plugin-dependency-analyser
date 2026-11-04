@@ -39,6 +39,34 @@ final class AnalyserTest extends TestCase
 
         PHP;
 
+    /** A test, which may name PHPUnit where bluenostrum/plugin-phpunit provides it. */
+    private const string TEST = <<<'CODE'
+        <?php
+
+        namespace Acme;
+
+        use PHPUnit\Framework\TestCase;
+
+        final class ClockTest extends TestCase
+        {
+        }
+
+        CODE;
+
+    /** Production code naming PHPUnit, which stays a shadow dependency there. */
+    private const string PRODUCTION_ASSERTION = <<<'CODE'
+        <?php
+
+        namespace Acme;
+
+        use PHPUnit\Framework\Assert;
+
+        final class Assertion extends Assert
+        {
+        }
+
+        CODE;
+
     private function analyse(TemporaryProject $project): Process
     {
         $root = dirname(__DIR__);
@@ -79,6 +107,39 @@ final class AnalyserTest extends TestCase
         $project->write('tests/Fixture/Uses.php', "<?php\n\nnew \\Acme\\Missing();\n");
 
         return $project;
+    }
+
+    #[TestDox('Tests naming PHPUnit pass where bluenostrum/plugin-phpunit provides it, production code fails')]
+    public function testCountsPhpUnitAsProvidedInTestsOnly(): void
+    {
+        $settings = [
+            'ignore' => [['errors' => ['unknown-class'], 'paths' => ['tests/Fixture'], 'reason' => 'A fixture.']],
+        ];
+
+        $project = $this->project($settings);
+
+        $project->composer([
+            'name' => 'acme/app',
+            'require' => ['shipmonk/composer-dependency-analyser' => '*'],
+            'require-dev' => ['bluenostrum/plugin-phpunit' => '*'],
+            'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
+            'config' => ['vendor-dir' => __DIR__ . '/../vendor'],
+            'extra' => ['bluenostrum' => ['dependency-analyser' => $settings]],
+        ]);
+
+        $project->write('tests/ClockTest.php', self::TEST);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        $project->write('src/Assertion.php', self::PRODUCTION_ASSERTION);
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString('phpunit/phpunit', $process->getOutput());
     }
 
     #[TestDox('An unknown class outside every ignore fails the run')]

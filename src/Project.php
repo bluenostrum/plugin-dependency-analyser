@@ -50,6 +50,12 @@ final readonly class Project
     /** A namespaced class name: two or more segments, split by one backslash or a doubled one. */
     private const string CLASS_NAME = '/\\\\{0,2}(?:[A-Za-z_][A-Za-z0-9_]*\\\\{1,2})+[A-Za-z_][A-Za-z0-9_]*/';
 
+    /**
+     * The packages a bluenostrum plugin requires so its users need not: a project that requires the
+     * plugin uses them in its tests without listing them itself.
+     */
+    private const array PROVIDED = ['bluenostrum/plugin-phpunit' => ['phpunit/phpunit']];
+
     /** The package types a tool loads, which code never names. */
     private const array TOOL_LOADED = ['composer-plugin', 'phpcodesniffer-standard', 'phpstan-extension'];
 
@@ -146,6 +152,41 @@ final readonly class Project
     private function map(mixed $value): array
     {
         return is_array($value) ? $value : [];
+    }
+
+    /**
+     * The packages a required bluenostrum plugin provides, of PROVIDED, that composer.json does not
+     * require itself; the dev code may name them without the analyser calling them shadow
+     * dependencies.
+     *
+     * @param array<string, list<string>> $provides the packages each plugin provides
+     *
+     * @return list<string>
+     */
+    public function providedPackages(array $provides = self::PROVIDED): array
+    {
+        $required = [
+            ...array_keys($this->map($this->composer['require'] ?? null)),
+            ...array_keys($this->map($this->composer['require-dev'] ?? null)),
+        ];
+
+        $provided = [];
+
+        foreach ($provides as $plugin => $packages) {
+            if (! in_array($plugin, $required, true)) {
+                continue;
+            }
+
+            foreach ($packages as $package) {
+                if (in_array($package, $required, true)) {
+                    continue;
+                }
+
+                $provided[] = $package;
+            }
+        }
+
+        return $provided;
     }
 
     /**

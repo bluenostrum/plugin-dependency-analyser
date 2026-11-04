@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A project that requires `bluenostrum/plugin-phpunit` but not `phpunit/phpunit` may name PHPUnit in
+  its tests without a shadow-dependency report: the plugin requires PHPUnit itself. Production code
+  naming PHPUnit is still reported.
+
 ### Changed
 
 - The package is a Composer plugin providing `composer deps`: composer-dependency-analyser on the

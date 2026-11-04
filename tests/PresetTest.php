@@ -220,4 +220,54 @@ final class PresetTest extends TestCase
 
         Assert::assertSame([], $configuration->getForceUsedSymbols());
     }
+
+    #[TestDox('Without bluenostrum/plugin-phpunit, or without dev code, PHPUnit is spared nothing')]
+    public function testSparesNothingWithoutThePluginOrDevCode(): void
+    {
+        $project = $this->project();
+
+        $project->composer([]);
+
+        $ignores = Preset::for($project->root)->getIgnoreList();
+
+        Assert::assertFalse(
+            $ignores->shouldIgnoreError('shadow-dependency', $project->root . '/tests/BTest.php', 'phpunit/phpunit'),
+        );
+
+        $production = new TemporaryProject();
+
+        $production->write('src/A.php');
+
+        $production->composer(['require-dev' => ['bluenostrum/plugin-phpunit' => '^1.0']]);
+
+        $ignores = Preset::for($production->root)->getIgnoreList();
+
+        $source = $production->root . '/src/A.php';
+
+        Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', $source, 'phpunit/phpunit'));
+
+        Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', null, 'phpunit/phpunit'));
+    }
+
+    #[TestDox('PHPUnit, which bluenostrum/plugin-phpunit provides, is no shadow dependency in dev code, only there')]
+    public function testSparesWhatARequiredPluginProvidesInDevCode(): void
+    {
+        $project = $this->project();
+
+        $project->composer(['require-dev' => ['bluenostrum/plugin-phpunit' => '^1.0']]);
+
+        $ignores = Preset::for($project->root)->getIgnoreList();
+
+        $test = $project->root . '/tests/BTest.php';
+
+        Assert::assertTrue($ignores->shouldIgnoreError('shadow-dependency', $test, 'phpunit/phpunit'));
+
+        $source = $project->root . '/src/B.php';
+
+        Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', $source, 'phpunit/phpunit'));
+
+        Assert::assertFalse($ignores->shouldIgnoreError('unused-dependency', $test, 'phpunit/phpunit'));
+
+        Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', $test, 'acme/other'));
+    }
 }

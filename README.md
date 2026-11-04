@@ -60,7 +60,7 @@ nothing. It scans the `autoload` and `autoload-dev` paths, and also `bin/`, `pub
 production code and `tests/` as dev code, whichever exist, so entry points such as `bin/app.php`
 and `public/index.php` need no setting.
 
-Two kinds of use the analyser cannot see in code need no setting either:
+Three kinds of use the analyser cannot see in code need no setting either:
 
 - **Classes `config/` names.** Every class name in a YAML, XML or NEON file under `config/` counts
   as used, so a package the service configuration wires by class name, such as `Monolog\Logger` or
@@ -69,6 +69,11 @@ Two kinds of use the analyser cannot see in code need no setting either:
   `composer-plugin`, `phpcodesniffer-standard` or `phpstan-extension` is not reported unused: its
   tool loads it, and code never names it. The types come from `vendor/composer/installed.json`. If
   the code does name such a package, the analyser reports the preset's ignore as unmatched.
+- **Packages a bluenostrum plugin provides.** `bluenostrum/plugin-phpunit` requires
+  `phpunit/phpunit` itself, so a project that requires the plugin lists no PHPUnit of its own.
+  Its tests may name PHPUnit classes without a shadow-dependency report; production code naming
+  them is still reported. A project that requires `phpunit/phpunit` directly gets no such
+  exception, since it needs none.
 
 ## Ignores
 

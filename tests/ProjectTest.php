@@ -151,6 +151,47 @@ final class ProjectTest extends TestCase
         Assert::assertSame(['acme/plugin'], Project::at($project->root)->toolLoadedPackages());
     }
 
+    #[TestDox('The packages a required bluenostrum plugin provides are those the project lacks itself')]
+    public function testReadsTheProvidedPackages(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer(['require-dev' => ['bluenostrum/plugin-phpunit' => '^1.0']]);
+
+        Assert::assertSame(['phpunit/phpunit'], Project::at($project->root)->providedPackages());
+
+        $project->composer(['require' => ['bluenostrum/plugin-phpunit' => '^1.0']]);
+
+        Assert::assertSame(['phpunit/phpunit'], Project::at($project->root)->providedPackages());
+
+        $project->composer([
+            'require-dev' => ['bluenostrum/plugin-phpunit' => '^1.0', 'phpunit/phpunit' => '^13.4'],
+        ]);
+
+        Assert::assertSame([], Project::at($project->root)->providedPackages());
+
+        $project->composer([
+            'require' => ['phpunit/phpunit' => '^13.4'],
+            'require-dev' => ['bluenostrum/plugin-phpunit' => '^1.0'],
+        ]);
+
+        Assert::assertSame([], Project::at($project->root)->providedPackages());
+
+        $project->composer(['require-dev' => ['bluenostrum/plugin-phpstan' => '^2.0'], 'require' => 'none']);
+
+        Assert::assertSame([], Project::at($project->root)->providedPackages());
+
+        $project->composer(['require' => ['acme/plugin' => '^1', 'acme/listed' => '^1']]);
+
+        Assert::assertSame(
+            ['acme/a', 'acme/b'],
+            Project::at($project->root)->providedPackages([
+                'acme/absent' => ['acme/x'],
+                'acme/plugin' => ['acme/listed', 'acme/a', 'acme/b'],
+            ]),
+        );
+    }
+
     #[TestDox('The settings are what extra.bluenostrum.dependency-analyser holds')]
     public function testReadsTheSettings(): void
     {
