@@ -85,7 +85,7 @@ Four kinds of use the analyser cannot see in code need no setting either:
 
 ## Excluded paths
 
-A path that is not code to check, such as fixtures, generated files or a test project, goes under
+A path that holds no code to check, such as fixtures, generated files or a test project, goes under
 `extra.bluenostrum.exclude` in `composer.json`, the key every bluenostrum tool plugin reads, so it is
 listed once for all of them:
 
@@ -104,18 +104,26 @@ listed once for all of them:
 
 | Field | Holds |
 |---|---|
-| `paths` | Paths, relative to the root, of directories or files; `*` matches any characters within one path segment, never across `/` |
-| `reason` | Why the paths are not code to check |
+| `paths` | Paths, relative to the root, of directories or files; `*` matches any characters within one path segment, never across `/`, and every other character stands for itself |
+| `reason` | Why the paths hold no code to check |
 
 The analyser does not scan an excluded path at all, so its errors need no ignore, and an ignore on
 paths inside it matches nothing and fails the run. In a Composer plugin, what only an excluded path
-names of what Composer provides is spared nothing, since nothing there is reported. The analyser
-tells an excluded path by its prefix, as it does an ignore's: `tests/Fixture` also leaves out
-`tests/FixtureTest.php`.
+names of what Composer provides is spared nothing, since nothing there is reported. A directory is
+excluded up to its boundary: `tests/Fixture` leaves `tests/FixtureTest.php` and `tests/Fixtures/`
+scanned.
 
-The preset refuses, with every problem at once, an exclusion that is no object of `paths` and
-`reason`, or holds another field, and a path that is absolute, climbs out with `..`, matches
-nothing, or is or matches the root or all of `bin/`, `public/`, `src/` or `tests/`.
+The preset refuses, with every problem at once and after the problems of the ignores:
+
+- An exclusion list that is no list, an exclusion that is no object of `paths` and `reason`, or one
+  that holds another field.
+- `paths` that list no path or hold anything but non-blank strings, and a `reason` that is missing or
+  blank.
+- A path that is absolute or climbs out with `..`, that is the whole project (`.`), or that matches
+  nothing.
+- A path that covers all of `bin/`, `public/`, `src/` or `tests/`: it matches the directory itself,
+  or every file and directory directly inside it, dotfiles included. So `src/*` is refused, and so
+  is `src/*.php` when `src/` holds PHP files only.
 
 ## Ignores
 

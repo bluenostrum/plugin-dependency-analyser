@@ -8,6 +8,8 @@ use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
 use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 
 use function array_map;
+use function preg_quote;
+use function str_ends_with;
 
 /**
  * The analyser configuration every bluenostrum repository runs with: the composer autoload paths,
@@ -23,6 +25,26 @@ use function array_map;
  */
 final class Preset
 {
+    /**
+     * Leaves the excluded paths out of the scan: a file as it is, a directory by its path with the
+     * trailing slash, which keeps a sibling sharing its prefix scanned. The analyser realpaths what
+     * addPathToExclude() takes, dropping that slash, so a directory goes in as an anchored pattern.
+     *
+     * @param list<string> $excluded absolute, a directory's with a trailing slash
+     */
+    private static function exclude(Configuration $configuration, array $excluded): void
+    {
+        foreach ($excluded as $path) {
+            if (! str_ends_with($path, '/')) {
+                $configuration->addPathToExclude($path);
+
+                continue;
+            }
+
+            $configuration->addPathRegexToExclude('~^' . preg_quote($path, '~') . '~');
+        }
+    }
+
     /** @throws InvalidSettings When the project's ignores would weaken the analysis. */
     public static function for(string $root): Configuration
     {
@@ -32,7 +54,7 @@ final class Preset
 
         $configuration = new Configuration();
 
-        $configuration->addPathsToExclude($excluded);
+        self::exclude($configuration, $excluded);
 
         $devPaths = [];
 

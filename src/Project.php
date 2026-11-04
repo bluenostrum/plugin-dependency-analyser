@@ -109,7 +109,7 @@ final readonly class Project
      * The class-like names the PHP files under a directory of the root use, as the analyser reads them,
      * leaving out the excluded paths.
      *
-     * @param list<string> $excluded absolute
+     * @param list<string> $excluded absolute, a directory's with a trailing slash
      *
      * @return list<string>
      */
@@ -127,9 +127,10 @@ final readonly class Project
 
     /**
      * The class-like names a PHP file uses, as the analyser reads them; none for any other file, nor
-     * for one inside an excluded path, which the analyser tells as it does: by the path's prefix.
+     * for an excluded one, told as the analyser tells it: by the excluded path's prefix, a directory's
+     * ending in a slash so that a sibling sharing its name's prefix stays read.
      *
-     * @param list<string> $excluded absolute
+     * @param list<string> $excluded absolute, a directory's with a trailing slash
      *
      * @return list<string>
      */
@@ -156,7 +157,7 @@ final readonly class Project
      * deciding, so Composer\Semver\ is composer/semver and not composer/composer. The excluded paths
      * are not read, since the analyser does not scan them.
      *
-     * @param list<string> $excluded absolute
+     * @param list<string> $excluded absolute, a directory's with a trailing slash
      *
      * @return list<array{package: string, dev: bool, paths: list<string>}>
      */

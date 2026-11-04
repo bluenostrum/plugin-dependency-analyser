@@ -73,19 +73,27 @@ final class PresetTest extends TestCase
         Assert::assertFalse($ignores->shouldIgnoreError('shadow-dependency', null, 'acme/plugin'));
     }
 
-    #[TestDox('The paths extra.bluenostrum.exclude lists are not scanned, patterns expanded')]
+    #[TestDox('The paths extra.bluenostrum.exclude lists are not scanned, patterns expanded, their siblings are')]
     public function testExcludesTheListedPaths(): void
     {
         $project = $this->project();
 
         $project->write('src/Generated/A.php');
 
+        $project->write('tests/FixtureTest.php');
+
+        $project->write('tests/Fixtures/A.php');
+
+        $project->write('tests/a.b/A.php');
+
+        $project->write('tests/aXb/A.php');
+
         $project->composer([
             'extra' => [
                 'bluenostrum' => [
                     'exclude' => [
-                        ['paths' => ['tests/Fix*', 'src/B.php'], 'reason' => 'Fixtures.'],
-                        ['paths' => ['src/Generated'], 'reason' => 'Generated.'],
+                        ['paths' => ['tests/Fixture', 'src/B.php', 'tests/a.b'], 'reason' => 'Fixtures.'],
+                        ['paths' => ['src/Gen*'], 'reason' => 'Generated.'],
                     ],
                 ],
             ],
@@ -100,6 +108,14 @@ final class PresetTest extends TestCase
         Assert::assertTrue($configuration->isExcludedFilepath($project->root . '/src/Generated/A.php'));
 
         Assert::assertFalse($configuration->isExcludedFilepath($project->root . '/tests/BTest.php'));
+
+        Assert::assertFalse($configuration->isExcludedFilepath($project->root . '/tests/FixtureTest.php'));
+
+        Assert::assertFalse($configuration->isExcludedFilepath($project->root . '/tests/Fixtures/A.php'));
+
+        Assert::assertTrue($configuration->isExcludedFilepath($project->root . '/tests/a.b/A.php'));
+
+        Assert::assertFalse($configuration->isExcludedFilepath($project->root . '/tests/aXb/A.php'));
 
         Assert::assertFalse($configuration->isExcludedFilepath($project->root . '/src/Bridge/A.php'));
     }

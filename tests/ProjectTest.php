@@ -336,7 +336,7 @@ final class ProjectTest extends TestCase
         Assert::assertSame([], Project::at($project->root)->composerProvided());
     }
 
-    #[TestDox('What Composer provides is not read from an excluded path, told by its prefix as the analyser does')]
+    #[TestDox('What Composer provides is not read from an excluded path; a sibling sharing its prefix is')]
     public function testReadsWhatComposerProvidesOutsideTheExcludedPaths(): void
     {
         $project = new TemporaryProject();
@@ -364,10 +364,10 @@ final class ProjectTest extends TestCase
         Assert::assertSame(
             [
                 ['package' => 'composer/composer', 'dev' => true, 'paths' => ['src']],
-                ['package' => 'symfony/console', 'dev' => false, 'paths' => ['bin']],
+                ['package' => 'symfony/console', 'dev' => false, 'paths' => ['bin', 'src']],
             ],
             Project::at($project->root)->composerProvided(
-                [$project->root . '/public', $project->root . '/src/Fixture'],
+                [$project->root . '/public/', $project->root . '/src/Fixture/'],
             ),
         );
     }

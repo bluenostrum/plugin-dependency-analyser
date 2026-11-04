@@ -252,7 +252,7 @@ final class AnalyserTest extends TestCase
         Assert::assertStringContainsString('symfony/process', $process->getOutput());
     }
 
-    #[TestDox('An unknown class inside an excluded path no longer fails the run, nor needs an ignore')]
+    #[TestDox('An unknown class in an excluded path no longer fails the run; in a sibling sharing its prefix it does')]
     public function testPassesAnUnknownClassInAnExcludedPath(): void
     {
         $project = $this->project([]);
@@ -263,15 +263,31 @@ final class AnalyserTest extends TestCase
             'autoload' => ['psr-4' => ['Acme\\' => 'src/']],
             'config' => ['vendor-dir' => __DIR__ . '/../vendor'],
             'extra' => [
-                'bluenostrum' => ['exclude' => [['paths' => ['tests/Fix*'], 'reason' => 'Names missing classes.']]],
+                'bluenostrum' => ['exclude' => [['paths' => ['tests/Fixture'], 'reason' => 'Names missing classes.']]],
             ],
         ]);
+
+        $project->write(
+            'tests/FixtureTest.php',
+            "<?php\n\nnew \\ShipMonk\\ComposerDependencyAnalyser\\Config\\Configuration();\n",
+        );
 
         $process = $this->analyse($project);
 
         Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
 
         Assert::assertStringContainsString('No composer issues found', $process->getOutput());
+
+        $project->write('tests/FixtureTest.php', "<?php\n\nnew \\Acme\\Missing();\n");
+
+        $process = $this->analyse($project);
+
+        Assert::assertSame(1, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString(
+            "  • Acme\\Missing\n    in tests/FixtureTest.php:3\n",
+            $process->getOutput(),
+        );
     }
 
     #[TestDox('A project whose ignores all match passes')]
@@ -311,6 +327,8 @@ final class AnalyserTest extends TestCase
         $project = $this->project([]);
 
         $project->write('src/Plugin.php', self::PLUGIN);
+
+        $project->write('tests/Clock.php');
 
         $project->write('src/Fixture/Runs.php', "<?php\n\nnew \\Symfony\\Component\\Process\\Process([]);\n");
 

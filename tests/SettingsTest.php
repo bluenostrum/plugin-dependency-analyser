@@ -18,6 +18,9 @@ use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 use function array_map;
 use function array_replace;
 use function implode;
+use function mkdir;
+use function preg_quote;
+use function sprintf;
 
 #[CoversClass(Settings::class)]
 #[CoversClass(InvalidSettings::class)]
@@ -49,7 +52,23 @@ final class SettingsTest extends TestCase
     }
 
     /**
-     * The directory as a project with bin/, public/, src/, tests/Fixture/, resources/ and test/, whose
+     * Expects Settings::of() to refuse the project with exactly the problems, in their order, and
+     * nothing more.
+     *
+     * @param list<string> $problems
+     */
+    private function expectRefusal(Project $project, array $problems): void
+    {
+        $this->expectException(InvalidSettings::class);
+
+        $this->expectExceptionMessageMatches(sprintf(
+            '/\A%s\z/',
+            preg_quote($project->file() . " weakens the dependency analysis:\n- " . implode("\n- ", $problems), '/'),
+        ));
+    }
+
+    /**
+     * The directory as a project with bin/, public/, src/, tests/, resources/ and test/, whose
      * composer.json holds the settings, and the exclusions under extra.bluenostrum.exclude.
      */
     private function project(TemporaryProject $directory, mixed $settings, mixed $exclude = null): Project
@@ -62,11 +81,21 @@ final class SettingsTest extends TestCase
 
         $directory->write('public/index.php');
 
-        $directory->write('tests/Fixture/Deep/stub.php');
+        $directory->write('public/.htaccess', '');
 
         $directory->write('src/Generated.php');
 
+        $directory->write('src/Bridge/A.php');
+
+        $directory->write('tests/ATest.php');
+
         $directory->write('tests/Fixture/A.php');
+
+        $directory->write('tests/Fixture/Deep/stub.php');
+
+        $directory->write('tests/FixtureTest.php');
+
+        $directory->write('tests/Fixtures/B.php');
 
         $directory->write('resources/stub.php');
 
@@ -76,7 +105,8 @@ final class SettingsTest extends TestCase
     }
 
     /**
-     * Exclusions, and the paths they leave out, relative to the root.
+     * Exclusions, and the paths they leave out, relative to the root, a directory's with a trailing
+     * slash.
      *
      * @return iterable<string, array{mixed, list<string>}>
      */
@@ -85,11 +115,11 @@ final class SettingsTest extends TestCase
         yield 'none' => [null, []];
         yield 'empty' => [[], []];
 
-        yield 'a directory' => [[['paths' => ['tests/Fixture'], 'reason' => 'R.']], ['tests/Fixture']];
+        yield 'a directory' => [[['paths' => ['tests/Fixture'], 'reason' => 'R.']], ['tests/Fixture/']];
 
         yield 'a directory, normalised' => [
             [['paths' => ['./tests//Fixture/'], 'reason' => 'R.']],
-            ['tests/Fixture'],
+            ['tests/Fixture/'],
         ];
 
         yield 'a file' => [[['paths' => ['src/Generated.php'], 'reason' => 'R.']], ['src/Generated.php']];
@@ -101,12 +131,22 @@ final class SettingsTest extends TestCase
             ['resources/stub.php', 'test/stub.php'],
         ];
 
+        yield 'a pattern matching directories and files' => [
+            [['paths' => ['tests/Fixture*'], 'reason' => 'R.']],
+            ['tests/Fixture/', 'tests/FixtureTest.php', 'tests/Fixtures/'],
+        ];
+
+        yield 'a pattern leaving a dotfile of a layout directory' => [
+            [['paths' => ['public/*'], 'reason' => 'R.']],
+            ['public/index.php'],
+        ];
+
         yield 'every path of every exclusion' => [
             [
                 ['paths' => ['tests/Fixture', 'resources'], 'reason' => 'Fixtures.'],
                 ['paths' => ['src/Generated.php'], 'reason' => 'Generated.'],
             ],
-            ['tests/Fixture', 'resources', 'src/Generated.php'],
+            ['tests/Fixture/', 'resources/', 'src/Generated.php'],
         ];
     }
 
@@ -165,7 +205,10 @@ final class SettingsTest extends TestCase
         $malformed = ['a string' => 'tests/Fixture', 'a map' => ['a' => ['paths' => ['test'], 'reason' => 'R.']]];
 
         foreach ($malformed as $name => $exclude) {
-            yield 'exclusions that are ' . $name => [$exclude, [$at . ' must be a list of exclusions.']];
+            yield 'exclusions that are ' . $name => [
+                $exclude,
+                [$at . ' must be a list of exclusions, each an object of paths and reason.'],
+            ];
         }
 
         $entries = ['a string' => 'tests/Fixture', 'an empty list' => [], 'a list' => ['tests/Fixture']];
@@ -184,25 +227,27 @@ final class SettingsTest extends TestCase
         foreach ($malformed as $name => $paths) {
             yield 'paths ' . $name => [
                 [['paths' => $paths, 'reason' => 'R.']],
-                [$at . '[0].paths must list at least one name.'],
+                [$at . '[0].paths must list at least one path.'],
             ];
         }
 
-        foreach (['an empty path' => ['test', ''], 'a number' => [1]] as $name => $paths) {
+        $malformed = ['an empty path' => ['test', '', ' '], 'a blank path' => [" \t"], 'a number' => [1, 2]];
+
+        foreach ($malformed as $name => $paths) {
             yield 'paths with ' . $name => [
                 [['paths' => $paths, 'reason' => 'R.']],
-                [$at . '[0].paths must hold names only.'],
+                [$at . '[0].paths must hold paths only.'],
             ];
         }
 
         foreach (['missing' => null, 'empty' => '', 'blank' => " \t", 'a number' => 1] as $name => $reason) {
             yield 'a reason ' . $name => [
                 [['paths' => ['test'], 'reason' => $reason]],
-                [$at . '[0].reason must say why the paths are not code to check: no exclusion goes without one.'],
+                [$at . '[0].reason must say why the paths hold no code to check: no exclusion goes without one.'],
             ];
         }
 
-        foreach (['/srv/test', '../shared', 'test/../src', '.', './', '*/..'] as $path) {
+        foreach (['/srv/test', '../shared', 'test/../src', '*/..'] as $path) {
             yield 'the path ' . $path => [
                 [['paths' => [$path], 'reason' => 'R.']],
                 [
@@ -212,28 +257,41 @@ final class SettingsTest extends TestCase
             ];
         }
 
-        foreach (['src/Missing', 'tests/[F]ixture', 'src/Gen?rated.php'] as $path) {
-            yield 'the missing path ' . $path => [
+        foreach (['.', './'] as $path) {
+            yield 'the root ' . $path => [
                 [['paths' => [$path], 'reason' => 'R.']],
-                [$at . '[0].paths holds "' . $path . '", which does not exist.'],
+                [
+                    $at . '[0].paths holds "' . $path . '", which is the whole project: name the files or directories '
+                    . 'in it that hold no code to check.',
+                ],
             ];
         }
 
-        foreach (['src/Missing*', 'tests/*/stub.php'] as $path) {
-            yield 'the pattern ' . $path . ' matching nothing' => [
+        foreach (['src/Missing', 'tests/[F]ixture', 'src/Gen?rated.php', 'src/Missing*', 'tests/*/stub.php'] as $path) {
+            yield 'the path ' . $path . ' matching nothing' => [
                 [['paths' => [$path], 'reason' => 'R.']],
                 [$at . '[0].paths holds "' . $path . '", which matches nothing.'],
             ];
         }
 
-        $covering = ['bin' => 'bin', 'public/' => 'public', './src' => 'src', 'tests' => 'tests', 's*' => 'src'];
+        $covering = [
+            'bin' => 'bin',
+            'public/' => 'public',
+            './src' => 'src',
+            'tests' => 'tests',
+            's*' => 'src',
+            'bin/*' => 'bin',
+            'bin/*.php' => 'bin',
+            'src/*' => 'src',
+            'tests/*' => 'tests',
+        ];
 
         foreach ($covering as $path => $root) {
             yield 'the path ' . $path . ' covering ' . $root => [
                 [['paths' => [$path], 'reason' => 'R.']],
                 [
-                    $at . '[0].paths holds "' . $path . '", which covers all of ' . $root . '/: name the paths inside '
-                    . 'it that are not code to check.',
+                    $at . '[0].paths holds "' . $path . '", which covers all of ' . $root . '/: name the files or '
+                    . 'directories inside it that hold no code to check.',
                 ],
             ];
         }
@@ -241,34 +299,36 @@ final class SettingsTest extends TestCase
         yield 'a pattern covering several layout directories' => [
             [['paths' => ['*'], 'reason' => 'R.']],
             [
-                $at . '[0].paths holds "*", which covers all of bin/: name the paths inside it that are not code to '
-                . 'check.',
-                $at . '[0].paths holds "*", which covers all of public/: name the paths inside it that are not code to '
-                . 'check.',
-                $at . '[0].paths holds "*", which covers all of src/: name the paths inside it that are not code to '
-                . 'check.',
-                $at . '[0].paths holds "*", which covers all of tests/: name the paths inside it that are not code to '
-                . 'check.',
+                $at . '[0].paths holds "*", which covers all of bin/: name the files or directories inside it that '
+                . 'hold no code to check.',
+                $at . '[0].paths holds "*", which covers all of public/: name the files or directories inside it that '
+                . 'hold no code to check.',
+                $at . '[0].paths holds "*", which covers all of src/: name the files or directories inside it that '
+                . 'hold no code to check.',
+                $at . '[0].paths holds "*", which covers all of tests/: name the files or directories inside it that '
+                . 'hold no code to check.',
             ],
         ];
 
         yield 'every problem of every exclusion at once' => [
             [
                 ['paths' => ['test'], 'reason' => 'R.'],
-                ['paths' => ['../a', 'src/Missing', 'src', 'resources'], 'reason' => ''],
+                ['paths' => ['../a', 'src/Missing', 'src', '.', 'resources'], 'reason' => ''],
                 'resources',
                 ['paths' => [], 'reason' => 'R.', 'why' => 'R.'],
             ],
             [
                 $at . '[1].paths holds "../a", which is no path inside the project: name one relative to the root, '
                 . 'without "..".',
-                $at . '[1].paths holds "src/Missing", which does not exist.',
-                $at . '[1].paths holds "src", which covers all of src/: name the paths inside it that are not code to '
-                . 'check.',
-                $at . '[1].reason must say why the paths are not code to check: no exclusion goes without one.',
+                $at . '[1].paths holds "src/Missing", which matches nothing.',
+                $at . '[1].paths holds "src", which covers all of src/: name the files or directories inside it that '
+                . 'hold no code to check.',
+                $at . '[1].paths holds ".", which is the whole project: name the files or directories in it that hold '
+                . 'no code to check.',
+                $at . '[1].reason must say why the paths hold no code to check: no exclusion goes without one.',
                 $at . '[2] must be an object of paths and reason.',
                 $at . '[3].why is no setting: an exclusion holds paths and reason.',
-                $at . '[3].paths must list at least one name.',
+                $at . '[3].paths must list at least one path.',
             ],
         ];
     }
@@ -399,7 +459,7 @@ final class SettingsTest extends TestCase
 
         foreach (['unused-dependency', 'prod-dependency-only-in-dev'] as $error) {
             yield $error . ' on paths' => [
-                ['ignore' => [self::entry(['errors' => [$error], 'paths' => ['src/Fixture']])]],
+                ['ignore' => [self::entry(['errors' => [$error], 'paths' => ['src/Bridge']])]],
                 [
                     self::AT . '.ignore[0].errors holds "' . $error . '", which the analyser reports on a '
                     . 'dependency as a whole: drop the paths.',
@@ -486,12 +546,11 @@ final class SettingsTest extends TestCase
 
         $project = $this->project($directory, ['ignore' => [self::entry(['reason' => ''])]], 'tests/Fixture');
 
-        $this->expectExceptionObject(new InvalidSettings(
-            $project->file() . " weakens the dependency analysis:\n- "
-            . self::AT . '.ignore[0].reason must say why the analyser cannot see what it reports: no ignore goes '
-            . "without one.\n- "
-            . self::EXCLUDE . ' must be a list of exclusions.',
-        ));
+        $this->expectRefusal($project, [
+            self::AT . '.ignore[0].reason must say why the analyser cannot see what it reports: no ignore goes '
+            . 'without one.',
+            self::EXCLUDE . ' must be a list of exclusions, each an object of paths and reason.',
+        ]);
 
         Settings::of($project);
     }
@@ -505,9 +564,7 @@ final class SettingsTest extends TestCase
 
         $project = $this->project($directory, null, $exclude);
 
-        $this->expectExceptionObject(new InvalidSettings(
-            $project->file() . " weakens the dependency analysis:\n- " . implode("\n- ", $problems),
-        ));
+        $this->expectRefusal($project, $problems);
 
         Settings::of($project);
     }
@@ -521,11 +578,28 @@ final class SettingsTest extends TestCase
 
         $project = $this->project($directory, $settings);
 
-        $this->expectExceptionObject(new InvalidSettings(
-            $project->file() . " weakens the dependency analysis:\n- " . implode("\n- ", $problems),
-        ));
+        $this->expectRefusal($project, $problems);
 
         Settings::of($project);
+    }
+
+    #[TestDox('An empty layout directory is not covered by the paths of an exclusion beside it')]
+    public function testTakesAnExclusionBesideAnEmptyLayoutDirectory(): void
+    {
+        $directory = new TemporaryProject();
+
+        $directory->composer([
+            'extra' => ['bluenostrum' => ['exclude' => [['paths' => ['resources'], 'reason' => 'R.']]]],
+        ]);
+
+        $directory->write('resources/stub.php');
+
+        mkdir($directory->root . '/src');
+
+        Assert::assertSame(
+            ['ignores' => [], 'excluded' => [$directory->root . '/resources/']],
+            Settings::of(Project::at($directory->root)),
+        );
     }
 
     /** @param list<string> $excluded relative to the root */
@@ -541,6 +615,30 @@ final class SettingsTest extends TestCase
                 'excluded' => array_map(static fn (string $path): string => $directory->root . '/' . $path, $excluded),
             ],
             Settings::of($this->project($directory, null, $exclude)),
+        );
+    }
+
+    #[TestDox('The characters of the root stand for themselves when the paths are matched')]
+    public function testTakesExclusionsUnderARootOfPatternCharacters(): void
+    {
+        $directory = new TemporaryProject();
+
+        $directory->write('a[b]*?/tests/Fixture/A.php');
+
+        $directory->write('a[b]*?/tests/ATest.php');
+
+        $directory->write('abc/tests/Fixture/A.php');
+
+        $directory->write(
+            'a[b]*?/composer.json',
+            '{"extra": {"bluenostrum": {"exclude": [{"paths": ["tests/Fixture"], "reason": "R."}]}}}',
+        );
+
+        $root = $directory->root . '/a[b]*?';
+
+        Assert::assertSame(
+            ['ignores' => [], 'excluded' => [$root . '/tests/Fixture/']],
+            Settings::of(Project::at($root)),
         );
     }
 
