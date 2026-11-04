@@ -15,6 +15,8 @@ use SplFileInfo;
 use function array_filter;
 use function array_key_exists;
 use function array_keys;
+use function array_map;
+use function array_merge;
 use function array_unique;
 use function explode;
 use function file_get_contents;
@@ -24,6 +26,7 @@ use function is_array;
 use function is_dir;
 use function is_readable;
 use function is_string;
+use function iterator_to_array;
 use function json_decode;
 use function ksort;
 use function ltrim;
@@ -102,25 +105,27 @@ final readonly class Project
      */
     private function classesIn(string $directory): array
     {
-        $classes = [];
-
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($this->root . '/' . $directory, FilesystemIterator::SKIP_DOTS),
         );
 
-        foreach ($files as $file) {
-            if (! $file instanceof SplFileInfo || $file->getExtension() !== 'php') {
-                continue;
-            }
+        return array_merge([], ...array_map($this->classesOf(...), iterator_to_array($files, false)));
+    }
 
-            $symbols = new UsedSymbolExtractor((string) file_get_contents($file->getPathname()))->parseUsedSymbols([]);
-
-            foreach (array_keys($symbols[SymbolKind::CLASSLIKE] ?? []) as $class) {
-                $classes[] = $class;
-            }
+    /**
+     * The class-like names a PHP file uses, as the analyser reads them; none for any other file.
+     *
+     * @return list<string>
+     */
+    private function classesOf(mixed $file): array
+    {
+        if (! $file instanceof SplFileInfo || $file->getExtension() !== 'php') {
+            return [];
         }
 
-        return $classes;
+        $symbols = new UsedSymbolExtractor((string) file_get_contents($file->getPathname()))->parseUsedSymbols([]);
+
+        return array_keys($symbols[SymbolKind::CLASSLIKE] ?? []);
     }
 
     /**
@@ -143,13 +148,15 @@ final readonly class Project
         $named = [];
 
         foreach (array_keys(array_filter($this->scanned(), static fn (bool $dev): bool => ! $dev)) as $directory) {
-            foreach ($this->classesIn($directory) as $class) {
-                $package = $this->packageOf($class, $prefixes);
+            $packages = array_filter(
+                array_map(
+                    fn (string $class): string|null => $this->packageOf($class, $prefixes),
+                    $this->classesIn($directory),
+                ),
+                static fn (string|null $package): bool => $package !== null,
+            );
 
-                if ($package === null || in_array($directory, $named[$package] ?? [], true)) {
-                    continue;
-                }
-
+            foreach (array_unique($packages) as $package) {
                 $named[$package][] = $directory;
             }
         }
