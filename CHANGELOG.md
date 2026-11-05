@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one copy every tool plugin shares, in place of this package's own. Every message stays as it was;
   the installed packages are still read here, from a `config.vendor-dir` inside the project or
   outside it, and an unreadable `installed.json` still spares nothing rather than failing the run.
+- `composer.json` and `installed.json` values are read through `bluenostrum/plugin-composer`'s
+  `Values`, which needs `^1.1`, in place of the package's own copies; nothing read changes.
 
 ### Fixed
 

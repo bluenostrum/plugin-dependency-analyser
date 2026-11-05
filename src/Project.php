@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Bluenostrum\DependencyAnalyser;
 
 use Bluenostrum\Composer\Project as SharedProject;
+use Bluenostrum\Composer\Values;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -23,7 +24,6 @@ use function in_array;
 use function is_array;
 use function is_dir;
 use function is_readable;
-use function is_string;
 use function json_decode;
 use function ksort;
 use function ltrim;
@@ -186,9 +186,9 @@ final readonly class Project
 
         ksort($named);
 
-        $required = array_keys($this->map($this->composer['require'] ?? null));
+        $required = array_keys(Values::map($this->composer['require'] ?? null));
 
-        $requiredDev = array_keys($this->map($this->composer['require-dev'] ?? null));
+        $requiredDev = array_keys(Values::map($this->composer['require-dev'] ?? null));
 
         $provided = [];
 
@@ -297,7 +297,7 @@ final readonly class Project
             return [];
         }
 
-        return $this->map($this->value(json_decode($json, true), 'packages'));
+        return Values::map($this->value(json_decode($json, true), 'packages'));
     }
 
     /**
@@ -322,12 +322,6 @@ final readonly class Project
         return $packages;
     }
 
-    /** @return array<mixed> the value when it is an array, else none */
-    private function map(mixed $value): array
-    {
-        return is_array($value) ? $value : [];
-    }
-
     /**
      * The PSR-4 namespace prefixes of composer/composer and of the installed packages it requires,
      * each to its package.
@@ -338,7 +332,7 @@ final readonly class Project
      */
     private function namespaces(array $installed): array
     {
-        $required = $this->map($this->value($installed[self::COMPOSER] ?? null, 'require'));
+        $required = Values::map($this->value($installed[self::COMPOSER] ?? null, 'require'));
 
         $prefixes = [];
 
@@ -347,7 +341,7 @@ final readonly class Project
                 continue;
             }
 
-            foreach (array_keys($this->map($this->value($package['autoload'] ?? null, 'psr-4'))) as $prefix) {
+            foreach (array_keys(Values::map($this->value($package['autoload'] ?? null, 'psr-4'))) as $prefix) {
                 $prefixes[$prefix] = $name;
             }
         }
@@ -389,8 +383,8 @@ final readonly class Project
     public function providedPackages(array $provides = self::PROVIDED): array
     {
         $required = [
-            ...array_keys($this->map($this->composer['require'] ?? null)),
-            ...array_keys($this->map($this->composer['require-dev'] ?? null)),
+            ...array_keys(Values::map($this->composer['require'] ?? null)),
+            ...array_keys(Values::map($this->composer['require-dev'] ?? null)),
         ];
 
         $provided = [];
@@ -457,16 +451,10 @@ final readonly class Project
         return $this->shared->settings(Settings::KEY);
     }
 
-    /** The value when it is a string, else null. */
-    private function string(mixed $value): string|null
-    {
-        return is_string($value) ? $value : null;
-    }
-
     /** The string the key holds in the value, or null. */
     private function text(mixed $value, string $key): string|null
     {
-        return $this->string($this->value($value, $key));
+        return Values::string($this->value($value, $key));
     }
 
     /**
@@ -478,7 +466,7 @@ final readonly class Project
      */
     public function toolLoadedPackages(): array
     {
-        $required = array_keys($this->map($this->composer['require'] ?? null));
+        $required = array_keys(Values::map($this->composer['require'] ?? null));
 
         $loaded = [];
 
