@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 use function json_encode;
+use function symlink;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -373,6 +374,38 @@ final class ProjectTest extends TestCase
         $this->expectExceptionObject(new RuntimeException('No readable composer.json in ' . $project->root . '.'));
 
         Project::at($project->root);
+    }
+
+    #[TestDox('A configuration file under config/ that cannot be read is refused, not read as naming nothing')]
+    public function testRefusesAnUnreadableConfigurationFile(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer([]);
+
+        $project->write('config/services.yaml', 'services: { Acme\\Root: ~ }');
+
+        symlink('missing.yaml', $project->root . '/config/routes.yaml');
+
+        $this->expectExceptionObject(new RuntimeException($project->root . '/config/routes.yaml cannot be read.'));
+
+        Project::at($project->root)->configuredClasses();
+    }
+
+    #[TestDox('A PHP file of the production code that cannot be read is refused, not read as naming nothing')]
+    public function testRefusesAnUnreadablePhpFile(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer(['type' => 'composer-plugin']);
+
+        $project->write('src/Plugin.php', "<?php\n\nnew \\Composer\\Factory();\n");
+
+        symlink('Missing.php', $project->root . '/src/Command.php');
+
+        $this->expectExceptionObject(new RuntimeException($project->root . '/src/Command.php cannot be read.'));
+
+        Project::at($project->root)->composerProvided();
     }
 
     #[TestDox('The layout directories that exist are scanned, tests/ as dev code')]

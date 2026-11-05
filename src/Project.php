@@ -142,7 +142,7 @@ final readonly class Project
             return [];
         }
 
-        $symbols = new UsedSymbolExtractor((string) file_get_contents($file->getPathname()))->parseUsedSymbols([]);
+        $symbols = new UsedSymbolExtractor($this->read($file->getPathname()))->parseUsedSymbols([]);
 
         return array_keys($symbols[SymbolKind::CLASSLIKE] ?? []);
     }
@@ -228,7 +228,7 @@ final readonly class Project
                 continue;
             }
 
-            preg_match_all(self::CLASS_NAME, (string) file_get_contents($file->getPathname()), $matches);
+            preg_match_all(self::CLASS_NAME, $this->read($file->getPathname()), $matches);
 
             foreach ($matches[0] as $name) {
                 $classes[] = ltrim(str_replace('\\\\', '\\', $name), '\\');
@@ -377,6 +377,23 @@ final readonly class Project
         }
 
         return $provided;
+    }
+
+    /**
+     * The content of a file the analysis reads, refused when it cannot be read: a file left unread
+     * would drop the names it uses and report the project clean.
+     *
+     * @throws RuntimeException When the file cannot be read.
+     */
+    private function read(string $path): string
+    {
+        $content = is_readable($path) ? file_get_contents($path) : false;
+
+        if ($content === false) {
+            throw new RuntimeException(sprintf('%s cannot be read.', $path));
+        }
+
+        return $content;
     }
 
     /**

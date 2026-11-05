@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the installed packages are still read here, from a `config.vendor-dir` inside the project or
   outside it, and an unreadable `installed.json` still spares nothing rather than failing the run.
 
+### Fixed
+
+- A PHP file the analysis reads for the packages Composer provides, or a file under `config/`
+  read for class names, is refused with `<path> cannot be read.` when it cannot be read, instead
+  of being read as empty and reporting the project clean.
+
 ## [2.2.0] - 2026-11-04
 
 ### Added
