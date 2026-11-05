@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
+use function chmod;
 use function json_encode;
 use function symlink;
 
@@ -349,6 +350,29 @@ final class ProjectTest extends TestCase
             Project::at($project->root)->composerProvided(
                 [$project->root . '/public/', $project->root . '/src/Fixture/'],
             ),
+        );
+    }
+
+    #[TestDox('An excluded directory is not entered, so one that cannot be opened fails nothing')]
+    public function testReadsWhatComposerProvidesWithoutEnteringAnExcludedDirectory(): void
+    {
+        $project = new TemporaryProject();
+
+        $project->composer(['type' => 'composer-plugin', 'require-dev' => ['composer/composer' => '^2']]);
+
+        $project->write('vendor/composer/installed.json', $this->installed([
+            ['name' => 'composer/composer', 'autoload' => ['psr-4' => ['Composer\\' => 'src/Composer/']]],
+        ]));
+
+        $project->write('src/Plugin.php', "<?php\n\nnew \\Composer\\Factory();\n");
+
+        $project->write('src/Fixture/Locked/Uses.php', "<?php\n\nnew \\Composer\\Factory();\n");
+
+        chmod($project->root . '/src/Fixture/Locked', 0);
+
+        Assert::assertSame(
+            [['package' => 'composer/composer', 'dev' => true, 'paths' => ['src']]],
+            Project::at($project->root)->composerProvided([$project->root . '/src/Fixture/']),
         );
     }
 

@@ -17,8 +17,6 @@ use function array_any;
 use function array_filter;
 use function array_key_exists;
 use function array_keys;
-use function array_map;
-use function array_merge;
 use function array_unique;
 use function file_get_contents;
 use function in_array;
@@ -26,7 +24,6 @@ use function is_array;
 use function is_dir;
 use function is_readable;
 use function is_string;
-use function iterator_to_array;
 use function json_decode;
 use function ksort;
 use function ltrim;
@@ -105,22 +102,23 @@ final readonly class Project
 
     /**
      * The class-like names the PHP files under a directory of the root use, as the analyser reads them,
-     * leaving out the excluded paths.
+     * each once, leaving out the excluded paths.
      *
      * @param list<string> $excluded absolute, a directory's with a trailing slash
      *
-     * @return list<string>
+     * @return array<string, true>
      */
     private function classesIn(string $directory, array $excluded): array
     {
-        $files = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($this->root . '/' . $directory, FilesystemIterator::SKIP_DOTS),
-        );
+        $classes = [];
 
-        return array_merge([], ...array_map(
-            fn (mixed $file): array => $this->classesOf($file, $excluded),
-            iterator_to_array($files, false),
-        ));
+        foreach ($this->filesIn($this->root . '/' . $directory, $excluded) as $file) {
+            foreach ($this->classesOf($file, $excluded) as $class) {
+                $classes[$class] = true;
+            }
+        }
+
+        return $classes;
     }
 
     /**
@@ -132,11 +130,10 @@ final readonly class Project
      *
      * @return list<string>
      */
-    private function classesOf(mixed $file, array $excluded): array
+    private function classesOf(SplFileInfo $file, array $excluded): array
     {
         if (
-            ! $file instanceof SplFileInfo
-            || $file->getExtension() !== 'php'
+            $file->getExtension() !== 'php'
             || array_any($excluded, static fn (string $path): bool => str_starts_with($file->getPathname(), $path))
         ) {
             return [];
@@ -170,15 +167,19 @@ final readonly class Project
         $named = [];
 
         foreach (array_keys(array_filter($this->scanned(), static fn (bool $dev): bool => ! $dev)) as $directory) {
-            $packages = array_filter(
-                array_map(
-                    fn (string $class): string|null => $this->packageOf($class, $prefixes),
-                    $this->classesIn($directory, $excluded),
-                ),
-                static fn (string|null $package): bool => $package !== null,
-            );
+            $packages = [];
 
-            foreach (array_unique($packages) as $package) {
+            foreach (array_keys($this->classesIn($directory, $excluded)) as $class) {
+                $package = $this->packageOf($class, $prefixes);
+
+                if ($package === null) {
+                    continue;
+                }
+
+                $packages[$package] = true;
+            }
+
+            foreach (array_keys($packages) as $package) {
                 $named[$package][] = $directory;
             }
         }
@@ -245,6 +246,38 @@ final readonly class Project
     public function file(): string
     {
         return $this->shared->file();
+    }
+
+    /**
+     * The entries under a directory that are no directory to descend into, a symbolic link among
+     * them, as a recursive directory iterator lists them; a directory an excluded path prefixes
+     * whole is not entered, so nothing under it is listed or read.
+     *
+     * @param list<string> $excluded absolute, a directory's with a trailing slash
+     *
+     * @return iterable<SplFileInfo>
+     */
+    private function filesIn(string $directory, array $excluded): iterable
+    {
+        foreach (new FilesystemIterator($directory) as $entry) {
+            if (! $entry instanceof SplFileInfo) {
+                continue;
+            }
+
+            if (! $entry->isDir() || $entry->isLink()) {
+                yield $entry;
+
+                continue;
+            }
+
+            $path = $entry->getPathname() . '/';
+
+            if (array_any($excluded, static fn (string $prefix): bool => str_starts_with($path, $prefix))) {
+                continue;
+            }
+
+            yield from $this->filesIn($entry->getPathname(), $excluded);
+        }
     }
 
     /**

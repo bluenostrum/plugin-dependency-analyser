@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A PHP file the analysis reads for the packages Composer provides, or a file under `config/`
   read for class names, is refused with `<path> cannot be read.` when it cannot be read, instead
   of being read as empty and reporting the project clean.
+- Reading the packages Composer provides no longer enters an excluded directory, so one that cannot
+  be opened no longer fails the run, and walks the production directories without first listing
+  every file in them.
 
 ## [2.2.0] - 2026-11-04
 

@@ -11,6 +11,7 @@ use RuntimeException;
 use SplFileInfo;
 
 use function bin2hex;
+use function chmod;
 use function dirname;
 use function file_put_contents;
 use function is_dir;
@@ -46,8 +47,22 @@ final readonly class TemporaryProject
         $this->root = $root;
     }
 
+    /** Removes the project, first opening every directory a test locked. */
     public function __destruct()
     {
+        $directories = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($this->root, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST,
+        );
+
+        foreach ($directories as $directory) {
+            if (! $directory instanceof SplFileInfo || ! $directory->isDir() || $directory->isLink()) {
+                continue;
+            }
+
+            chmod($directory->getPathname(), 0o700);
+        }
+
         $entries = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($this->root, FilesystemIterator::SKIP_DOTS),
             RecursiveIteratorIterator::CHILD_FIRST,
