@@ -19,7 +19,7 @@
         "bluenostrum/plugin-captainhook": "^2.3.0",
         "bluenostrum/plugin-infection": "^2.0.1",
         "bluenostrum/plugin-phpcs": "^2.1.1",
-        "bluenostrum/plugin-phpstan": "^2.4.1",
+        "bluenostrum/plugin-phpstan": "^2.5.0",
         "bluenostrum/plugin-phpunit": "^1.1.1",
         "bluenostrum/plugin-psalm": "^1.1.2",
         "bluenostrum/plugin-rector": "^2.2.1",
