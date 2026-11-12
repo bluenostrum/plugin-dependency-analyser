@@ -34,6 +34,12 @@ final class DepsCommand extends BaseCommand
     /** The configuration the package ships, which reads the project's ignores from its composer.json. */
     private const string CONFIG = __DIR__ . '/../../composer-dependency-analyser.php';
 
+    /** @param ProcessExecutor|null $executor What runs the analyser; Composer's own, writing to the IO, when null. */
+    public function __construct(private readonly ProcessExecutor|null $executor = null)
+    {
+        parent::__construct();
+    }
+
     /** The analyser executable under Composer's bin directory. */
     private function binary(mixed $binDir): string
     {
@@ -53,6 +59,8 @@ final class DepsCommand extends BaseCommand
 
         Platform::putEnv('XDEBUG_MODE', 'off');
 
-        return new ProcessExecutor($this->getIO())->executeTty([PHP_BINARY, $analyser, '--config=' . self::CONFIG]);
+        return ($this->executor ?? new ProcessExecutor($this->getIO()))->executeTty(
+            [PHP_BINARY, $analyser, '--config=' . self::CONFIG],
+        );
     }
 }
