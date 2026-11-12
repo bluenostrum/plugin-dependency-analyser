@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The production directories are walked with `DirectoryIterator` in place of
+  `FilesystemIterator`, whose entries the analysis typed as possibly strings; nothing read changes.
+
 ## [2.2.1] - 2026-11-05
 
 ### Changed

@@ -327,10 +327,11 @@ final class ProjectTest extends TestCase
         $project->write('vendor/composer/installed.json', $this->installed([
             [
                 'name' => 'composer/composer',
-                'require' => ['symfony/console' => '^7', 'symfony/process' => '^7'],
+                'require' => ['symfony/console' => '^7', 'symfony/finder' => '^7', 'symfony/process' => '^7'],
                 'autoload' => ['psr-4' => ['Composer\\' => 'src/Composer/']],
             ],
             ['name' => 'symfony/console', 'autoload' => ['psr-4' => ['Symfony\\Component\\Console\\' => '']]],
+            ['name' => 'symfony/finder', 'autoload' => ['psr-4' => ['Symfony\\Component\\Finder\\' => '']]],
             ['name' => 'symfony/process', 'autoload' => ['psr-4' => ['Symfony\\Component\\Process\\' => '']]],
         ]));
 
@@ -342,10 +343,13 @@ final class ProjectTest extends TestCase
 
         $project->write('src/FixtureLoader.php', "<?php\n\nnew \\Symfony\\Component\\Console\\Input\\ArgvInput();\n");
 
+        $project->write('src/Fixtures/Finds.php', "<?php\n\nnew \\Symfony\\Component\\Finder\\Finder();\n");
+
         Assert::assertSame(
             [
                 ['package' => 'composer/composer', 'dev' => true, 'paths' => ['src']],
                 ['package' => 'symfony/console', 'dev' => false, 'paths' => ['bin', 'src']],
+                ['package' => 'symfony/finder', 'dev' => false, 'paths' => ['src']],
             ],
             Project::at($project->root)->composerProvided(
                 [$project->root . '/public/', $project->root . '/src/Fixture/'],

@@ -6,6 +6,7 @@ namespace Bluenostrum\DependencyAnalyser;
 
 use Bluenostrum\Composer\Project as SharedProject;
 use Bluenostrum\Composer\Values;
+use DirectoryIterator;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -259,13 +260,13 @@ final readonly class Project
      */
     private function filesIn(string $directory, array $excluded): iterable
     {
-        foreach (new FilesystemIterator($directory) as $entry) {
-            if (! $entry instanceof SplFileInfo) {
+        foreach (new DirectoryIterator($directory) as $entry) {
+            if ($entry->isDot()) {
                 continue;
             }
 
             if (! $entry->isDir() || $entry->isLink()) {
-                yield $entry;
+                yield $entry->getFileInfo();
 
                 continue;
             }
