@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Requires PHP 8.6 (`^8.6`), up from 8.5.12; CI runs on 8.6.
 - `composer deps` takes an optional `ProcessExecutor`, so a test runs it in process and reads the
   analyser's output; Composer's own runs the analyser otherwise. The command tests run in process,
   since coverage follows no child process, and the package is covered to the line under
