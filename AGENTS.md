@@ -18,7 +18,7 @@ The tools read this repository's additions from `extra.bluenostrum` in `composer
 | `composer verify` | `doctor`, then every tool in parallel; prints only failed logs and a summary line (`VERIFY_VERBOSE=1` for all) | An answer without a stamp |
 | `composer pre-commit` | `verify`, skipped when the tree is unchanged since its last pass | Once before committing; the commit hook trusts its stamp |
 | `composer pre-push` | `verify`, same stamp rule under its own stamp | Push hook |
-| `composer ci` | Every tool serially, then full Infection | CI, on PHP 8.6 (`.github/workflows/test.yml`) |
+| `composer ci` | Every tool serially, then full Infection | CI (`.github/workflows/test.yml`) |
 
 ### Validation Loop
 
@@ -41,7 +41,7 @@ Iterate with scoped runs of the tools, then run `composer pre-commit` once. Ever
 
 ## Development Standards
 
-- PHP 8.6+ with strict types
+- `declare(strict_types=1)` everywhere
 - The `Bluenostrum` coding standard of `bluenostrum/plugin-phpcs`
 - PHPStan level max with the shared rules of `bluenostrum/plugin-phpstan`, Psalm level 1
 - 100% line coverage (`composer coverage`) and 100% mutation score (`composer infection`)
