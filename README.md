@@ -2,10 +2,11 @@
 
 A dependency analysis standard, shipped as the configuration
 [composer-dependency-analyser](https://github.com/shipmonk-rnd/composer-dependency-analyser) runs
-with, and the `composer deps` command that runs it. A repository keeps no
-`composer-dependency-analyser.php` and no `deps` script: the command points the analyser at this
-package's configuration, and the repository's `composer.json` lists the few errors the analyser
-cannot judge.
+with, and the `composer deps` command that runs it. Use it two ways: return the configuration from
+your own `composer-dependency-analyser.php`, or let `composer deps` run it. With the command, a
+repository keeps no `composer-dependency-analyser.php` and no `deps` script: the command points the
+analyser at this package's configuration, and the repository's `composer.json` lists the few errors
+the analyser cannot judge.
 
 ## Before you adopt it
 
@@ -25,7 +26,8 @@ composer require --dev bluenostrum/plugin-dependency-analyser
 ```
 
 It brings `shipmonk/composer-dependency-analyser` with it, so the repository drops its own
-requirement on it. The package is a Composer plugin; allow it in `config.allow-plugins`, through the `bluenostrum/plugin-*` pattern that covers every bluenostrum plugin, delete
+requirement on it. The package is a Composer plugin; allow it in `config.allow-plugins`, through
+the `bluenostrum/plugin-*` pattern that covers every bluenostrum plugin, delete
 `composer-dependency-analyser.php` and the `deps` script, which the command replaces, and move the
 ignores into `composer.json` (below):
 
@@ -36,6 +38,32 @@ ignores into `composer.json` (below):
     }
 }
 ```
+
+## The configuration on its own
+
+The configuration is the package's `composer-dependency-analyser.php`. Return it from your own
+`composer-dependency-analyser.php` at the root:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+return require __DIR__ . '/vendor/bluenostrum/plugin-dependency-analyser/composer-dependency-analyser.php';
+```
+
+Then run the analyser from the root, which reads that file by default and is the project the
+configuration takes. It reads the [settings](#settings) from `composer.json` as the command does.
+`bluenostrum/plugin-captainhook`'s `doctor` refuses that root file, so use the configuration this
+way only in a project without that package:
+
+```bash
+vendor/bin/composer-dependency-analyser
+```
+
+The package is a Composer plugin. To use the configuration without the command, deny the plugin in
+`config.allow-plugins` (`"bluenostrum/plugin-dependency-analyser": false`): Composer installs it
+without loading it.
 
 ## Usage
 
@@ -48,9 +76,88 @@ The command runs the analyser from the repository root on the package's
 repository's, so no option of the analyser ignores a kind of error everywhere or points it at
 another `composer.json`.
 
-The package declares the command to `bluenostrum/plugin-captainhook` under
-`extra.bluenostrum.plugin` of its `composer.json` (`"verify": ["deps"]`, reading the
-`dependency-analyser` key), so `composer verify` and `composer ci` run it.
+## Settings
+
+What the analyser still cannot see, such as a package a DSN selects at runtime, goes under
+`extra.bluenostrum.dependency-analyser.ignore` in `composer.json`, one entry per reason:
+
+```json
+"extra": {
+    "bluenostrum": {
+        "dependency-analyser": {
+            "ignore": [
+                {
+                    "errors": ["unused-dependency"],
+                    "packages": ["monolog/monolog", "predis/predis"],
+                    "reason": "Wired by class name in the YAML service configuration under config/."
+                },
+                {
+                    "errors": ["unknown-class"],
+                    "paths": ["tests/Fixture"],
+                    "reason": "The fixtures name classes that do not exist, on purpose."
+                }
+            ]
+        }
+    }
+}
+```
+
+| Setting | Holds |
+|---|---|
+| `ignore` | Ignores, each with its `errors`, the error types (`unknown-class`, `unknown-function`, `shadow-dependency`, `unused-dependency`, `dev-dependency-in-prod`, `prod-dependency-only-in-dev`); the `packages` names and the `extensions` (`ext-pgsql`) the errors are about; the `paths`, relative to the root, the errors are ignored inside, with `packages` or `extensions` only for those; and the `reason` the analyser cannot see what it reports |
+
+The preset refuses, with every problem at once, settings that would weaken the analysis; the
+analyser then stops with a configuration error and checks nothing:
+
+- An ignore without `reason`, or without `packages`, `extensions` or `paths`, which would hide the
+  errors everywhere.
+- A path that is absolute, climbs out with `..`, does not exist, or, without `packages` or
+  `extensions`, covers all of `bin/`, `public/`, `src/` or `tests/`.
+- An error type the analyser cannot ignore on that scope: `unused-dependency` and
+  `prod-dependency-only-in-dev` on paths, `unknown-class` and `unknown-function` on packages or
+  extensions.
+- A field or setting it does not know.
+
+The analyser's own options would bypass all of this; `composer deps` passes none, and
+`bluenostrum/plugin-captainhook`'s `doctor` refuses a `deps` script and a
+`composer-dependency-analyser.php` at the root.
+
+### Paths no tool checks
+
+A path that holds no code to check, such as fixtures, generated files or a test project, goes
+once under `extra.bluenostrum.exclude`, which every bluenostrum tool plugin reads, instead of once
+per tool:
+
+```json
+"extra": {
+    "bluenostrum": {
+        "exclude": [
+            {
+                "paths": ["tests/Fixture", "resources/generated/*.php"],
+                "reason": "Fixtures and generated code hold nothing to check."
+            }
+        ]
+    }
+}
+```
+
+Each exclusion holds `paths`, relative to the root, and the `reason` they hold no code to check.
+Only `*` is a wildcard, matching any characters within one path segment, never across `/`; a `?`
+or `[` stands for itself. A directory excludes what lies below it, never a sibling sharing its
+name: `tests/Fixture` leaves `tests/FixtureTest.php` and `tests/Fixtures/` alone.
+
+The analyser does not scan an excluded path at all, so its errors need no ignore, and an ignore on
+paths inside it matches nothing and fails the run. In a Composer plugin, what only an excluded path
+names of what Composer provides is spared nothing, since nothing there is reported.
+
+The preset refuses, after the problems of the ignores:
+
+- An `exclude` that is no list, an exclusion that is no object of `paths` and `reason`, one
+  without either or with a field it does not know, and a path or reason that is blank.
+- A path that is absolute or climbs out with `..`, is the whole project (`.`), or matches nothing.
+- A path that covers a layout directory, `bin`, `public`, `src` or `tests`, one problem each:
+  one that is the directory, or matches every file and directory directly inside it, dotfiles
+  included (`src/*`, or `src/*.php` when `src` holds PHP files only).
 
 ## The standard
 
@@ -83,94 +190,8 @@ Four kinds of use the analyser cannot see in code need no setting either:
   `vendor/composer/installed.json`), that report is not made in that directory. Tests are still
   checked, as is a package `require` lists, which gets no report to spare.
 
-## Excluded paths
+## With plugin-captainhook
 
-A path that holds no code to check, such as fixtures, generated files or a test project, goes under
-`extra.bluenostrum.exclude` in `composer.json`, the key every bluenostrum tool plugin reads, so it is
-listed once for all of them:
-
-```json
-"extra": {
-    "bluenostrum": {
-        "exclude": [
-            {
-                "paths": ["tests/Fixture", "tests/*/generated"],
-                "reason": "Fixtures name classes that do not exist, on purpose."
-            }
-        ]
-    }
-}
-```
-
-| Field | Holds |
-|---|---|
-| `paths` | Paths, relative to the root, of directories or files; `*` matches any characters within one path segment, never across `/`, and every other character stands for itself |
-| `reason` | Why the paths hold no code to check |
-
-The analyser does not scan an excluded path at all, so its errors need no ignore, and an ignore on
-paths inside it matches nothing and fails the run. In a Composer plugin, what only an excluded path
-names of what Composer provides is spared nothing, since nothing there is reported. A directory is
-excluded up to its boundary: `tests/Fixture` leaves `tests/FixtureTest.php` and `tests/Fixtures/`
-scanned.
-
-The preset refuses, with every problem at once and after the problems of the ignores:
-
-- An exclusion list that is no list, an exclusion that is no object of `paths` and `reason`, or one
-  that holds another field.
-- `paths` that list no path or hold anything but non-blank strings, and a `reason` that is missing or
-  blank.
-- A path that is absolute or climbs out with `..`, that is the whole project (`.`), or that matches
-  nothing.
-- A path that covers all of `bin/`, `public/`, `src/` or `tests/`: it matches the directory itself,
-  or every file and directory directly inside it, dotfiles included. So `src/*` is refused, and so
-  is `src/*.php` when `src/` holds PHP files only.
-
-## Ignores
-
-What the analyser still cannot see, such as a package a DSN selects at runtime, goes under
-`extra.bluenostrum.dependency-analyser.ignore` in `composer.json`, one entry per reason:
-
-```json
-"extra": {
-    "bluenostrum": {
-        "dependency-analyser": {
-            "ignore": [
-                {
-                    "errors": ["unused-dependency"],
-                    "packages": ["monolog/monolog", "predis/predis"],
-                    "reason": "Wired by class name in the YAML service configuration under config/."
-                },
-                {
-                    "errors": ["unknown-class"],
-                    "paths": ["tests/Fixture"],
-                    "reason": "The fixtures name classes that do not exist, on purpose."
-                }
-            ]
-        }
-    }
-}
-```
-
-| Field | Holds |
-|---|---|
-| `errors` | The error types: `unknown-class`, `unknown-function`, `shadow-dependency`, `unused-dependency`, `dev-dependency-in-prod`, `prod-dependency-only-in-dev` |
-| `packages` | Package names the errors are about |
-| `extensions` | Extensions (`ext-pgsql`) the errors are about |
-| `paths` | Paths, relative to the root, the errors are ignored inside; with `packages` or `extensions`, only for those |
-| `reason` | Why the analyser cannot see what it reports |
-
-The preset refuses, with every problem at once, settings that would weaken the analysis; the
-analyser then stops with a configuration error and checks nothing:
-
-- An ignore without `reason`, or without `packages`, `extensions` or `paths`, which would hide the
-  errors everywhere.
-- A path that is absolute, climbs out with `..`, does not exist, or, without `packages` or
-  `extensions`, covers all of `bin/`, `public/`, `src/` or `tests/`.
-- An error type the analyser cannot ignore on that scope: `unused-dependency` and
-  `prod-dependency-only-in-dev` on paths, `unknown-class` and `unknown-function` on packages or
-  extensions.
-- A field or setting it does not know.
-
-The analyser's own options would bypass all of this; `composer deps` passes none, and
-`bluenostrum/plugin-captainhook`'s `doctor` refuses a `deps` script and a
-`composer-dependency-analyser.php` at the root.
+The package declares the command to `bluenostrum/plugin-captainhook` under
+`extra.bluenostrum.plugin` of its `composer.json` (`"verify": ["deps"]`, reading the
+`dependency-analyser` key), so `composer verify` and `composer ci` run it.
