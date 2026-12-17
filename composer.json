@@ -26,7 +26,7 @@
     "require": {
         "php": "^8.6",
         "composer-plugin-api": "^2.6",
-        "bluenostrum/plugin-composer": "^1.2.1",
+        "bluenostrum/plugin-composer": "^1.2.1 || ^2.0",
         "shipmonk/composer-dependency-analyser": "^1.8.4"
     },
     "require-dev": {
