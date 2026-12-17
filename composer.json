@@ -1,14 +1,28 @@
 {
     "name": "bluenostrum/plugin-dependency-analyser",
-    "description": "The bluenostrum dependency analysis standard, shipped as the configuration every repository runs composer-dependency-analyser with, and the composer deps command",
+    "description": "A strict composer-dependency-analyser configuration you can use on its own, and a composer deps command running it",
     "license": "MIT",
     "type": "composer-plugin",
+    "keywords": [
+        "composer-dependency-analyser",
+        "dependency-analysis",
+        "shadow-dependencies",
+        "static-analysis",
+        "code-quality",
+        "composer-plugin"
+    ],
     "authors": [
         {
             "name": "Antonio del Olmo",
             "email": "adelolmo@bluenostrum.com"
         }
     ],
+    "homepage": "https://github.com/bluenostrum/plugin-dependency-analyser",
+    "support": {
+        "issues": "https://github.com/bluenostrum/plugin-dependency-analyser/issues",
+        "source": "https://github.com/bluenostrum/plugin-dependency-analyser",
+        "security": "https://github.com/bluenostrum/plugin-dependency-analyser/security/policy"
+    },
     "require": {
         "php": "^8.6",
         "composer-plugin-api": "^2.6",
