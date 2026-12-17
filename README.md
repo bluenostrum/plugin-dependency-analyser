@@ -1,25 +1,24 @@
 # bluenostrum/plugin-dependency-analyser
 
-The dependency analysis standard every bluenostrum repository shares, shipped as the configuration
+A dependency analysis standard, shipped as the configuration
 [composer-dependency-analyser](https://github.com/shipmonk-rnd/composer-dependency-analyser) runs
 with, and the `composer deps` command that runs it. A repository keeps no
 `composer-dependency-analyser.php` and no `deps` script: the command points the analyser at this
 package's configuration, and the repository's `composer.json` lists the few errors the analyser
 cannot judge.
 
+## Before you adopt it
+
+The package is published under the MIT licence. It is opinionated by design:
+
+- It owns the whole configuration. A project ignores what the analyser cannot see under
+  `extra.bluenostrum.dependency-analyser` in `composer.json`, each ignore scoped to packages or
+  paths and with its reason, but no setting ignores an error type for the whole project.
+- It works on its own: require it and run `composer deps`. With `bluenostrum/plugin-captainhook`,
+  it also runs in the shared `composer verify` pipeline and git hooks.
+- It needs PHP 8.6 and Composer 2.6 or later.
+
 ## Installation
-
-The package is private; it is served by the bluenostrum Composer registry, which needs read access
-to the bluenostrum repositories on GitHub:
-
-```json
-"repositories": [
-    {
-        "type": "composer",
-        "url": "https://bluenostrum.com/packages"
-    }
-]
-```
 
 ```bash
 composer require --dev bluenostrum/plugin-dependency-analyser

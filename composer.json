@@ -1,7 +1,7 @@
 {
     "name": "bluenostrum/plugin-dependency-analyser",
     "description": "The bluenostrum dependency analysis standard, shipped as the configuration every repository runs composer-dependency-analyser with, and the composer deps command",
-    "license": "proprietary",
+    "license": "MIT",
     "type": "composer-plugin",
     "authors": [
         {
