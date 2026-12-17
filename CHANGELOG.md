@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-17
+
 ### Added
 
 - The package metadata names its homepage, issue tracker, source and security policy, and keywords for Packagist search.
@@ -147,7 +149,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without a reason or a scope, a path outside the project, missing, or alone covering a scanned
   directory, an error type the analyser cannot ignore on that scope, and unknown fields.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/2.3.1...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/3.0.0...HEAD
+[3.0.0]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/2.3.1...3.0.0
 [2.3.1]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/2.3.0...2.3.1
 [2.3.0]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/2.2.1...2.3.0
 [2.2.1]: https://github.com/bluenostrum/plugin-dependency-analyser/compare/2.2.0...2.2.1
